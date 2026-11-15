@@ -1,16 +1,12 @@
 # E-commerce Data Pipeline
 
-A batch ETL pipeline that extracts Olist Brazilian e-commerce CSVs, validates and transforms them, and loads a PostgreSQL star schema with idempotent inserts, analytical views, and verified SQL queries — built to demonstrate core Data Engineering skills for junior roles.
+A batch ETL pipeline that extracts Olist Brazilian e-commerce CSVs, validates and transforms them, and loads a PostgreSQL star schema with idempotent inserts, analytical views, and verified SQL queries.
 
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![PostgreSQL](https://img.shields.io/badge/postgresql-16%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Tests](https://img.shields.io/badge/tests-28%20passed-brightgreen)
 ![Lint](https://img.shields.io/badge/lint-ruff-success)
-
-## Why This Exists
-
-Most portfolio projects stop at a Jupyter notebook. Hiring managers for Junior Data Engineer and Analytics Engineer roles want to see: reproducible pipelines, idempotent warehouse loads, data quality gates, dimensional modeling, and SQL that answers business questions. This project delivers all of that in a single, runnable codebase — no cloud account required.
 
 ## What It Does
 
@@ -158,16 +154,6 @@ pre-commit install
 pre-commit run --all-files
 ```
 
-## What You Learn
-
-- **Idempotent warehouse loads** are non-negotiable: `ON CONFLICT DO NOTHING` on natural keys + surrogate PKs makes reruns safe and auditable.
-- **Validation before load** catches garbage early and keeps DB errors out of the critical path — distinguish *rejected* (bad data) from *excluded* (out of scope).
-- **Quality monitoring as data** turns validation from pass/fail to a time-series that reveals data drift, source degradation, and anomaly trends.
-- **Intermediate SQL** (window functions, CTEs, self-joins) differentiates junior-level data engineering from basic analytics: customer segmentation, cohort analysis, time-series comparisons, and graph-like queries.
-- **Separate fact grains** prevent double-counting: items and payments at different grains must be aggregated to order grain before joining on money.
-- **Reconciled counts** (`input = dup + rej + exc + clean`) survive partial failures and make data quality visible.
-- **Integer date keys** (`YYYYMMDD`) simplify partitioning and range scans vs. `DATE` foreign keys.
-
 ## Limitations
 
 - **Insert-only**: no upsert for corrected source rows; repeat load skips known keys.
@@ -187,18 +173,6 @@ pre-commit run --all-files
 - [ ] Airflow DAG with task dependencies, retries, and data freshness sensors
 - [ ] dbt models to replace raw SQL views (snapshots, tests, documentation)
 - [ ] duckdb/Polars path for 100M+ row datasets
-
-## Why This Structure
-
-This isn't production code — it's a **teaching artifact** for portfolio and interviews. The goal is to show:
-
-1. **Engineering basics**: error handling, logging, transactions, idempotency
-2. **Data thinking**: grain, cardinality, reconciliation, exclusion vs rejection
-3. **SQL fluency**: star schemas, window functions, CTEs, analytical queries
-4. **Process clarity**: each stage is a pure function with clear inputs/outputs
-5. **Testability**: unit tests for logic, integration tests for database behavior
-
-Junior DE roles don't expect distributed systems or real-time streaming. They expect **working batch pipelines** that handle bad data gracefully and produce correct star schemas. This project delivers exactly that.
 
 ## License
 
