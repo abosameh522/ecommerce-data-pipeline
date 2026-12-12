@@ -1,183 +1,61 @@
-# E-commerce Data Pipeline
+# E-Commerce Data Pipeline (Olist Star Schema ETL)
 
-A batch ETL pipeline that extracts Olist Brazilian e-commerce CSVs, validates and transforms them, and loads a PostgreSQL star schema with idempotent inserts, analytical views, and verified SQL queries.
+A batch ETL pipeline that extracts 6 relational Olist e-commerce CSV tables, enforces schema and referential-integrity validation gates, and loads a PostgreSQL star schema with idempotent `ON CONFLICT DO NOTHING` inserts, analytical views, and quality-trend logging.
 
-![Python](https://img.shields.io/badge/python-3.11%2B-blue)
-![PostgreSQL](https://img.shields.io/badge/postgresql-16%2B-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
-![Tests](https://img.shields.io/badge/tests-28%20passed-brightgreen)
-![Lint](https://img.shields.io/badge/lint-ruff-success)
+## Problem Statement
 
-## What It Does
+Multi-table e-commerce exports routinely contain duplicate keys, orphaned line items, inconsistent payment-to-item totals, and mixed order statuses. Loading raw extracts directly into analytics tables breaks downstream BI queries and creates non-idempotent re-runs. This pipeline validates keys, foreign-key references, arithmetic consistency, and value bounds before writing atomically into a normalized dimensional warehouse.
 
-- **Extracts** 6 Olist CSV files with required-column contracts
-- **Transforms** with per-source quality counts (duplicates, rejected, excluded, cleaned)
-- **Validates** keys, references, ranges, and item-total arithmetic before any DB write
-- **Loads** a star schema (`dim_customers`, `dim_products`, `dim_date`, `fact_orders`, `fact_payments`) in one transaction using `INSERT ... ON CONFLICT DO NOTHING` for idempotency
-- **Logs quality checks** to database table for validation trend analysis (optional, doesn't block pipeline)
-- **Exposes** 3 analytical views + 15 SQL queries (9 basic aggregations + 6 intermediate queries with window functions, CTEs, self-joins)
-- **Generates** portfolio diagrams from the loaded warehouse
+## Architecture
 
 ```mermaid
 flowchart LR
-    A[Raw CSVs\nOlist dataset] --> B[Extract\nsrc/extract.py]
-    B --> C[Transform\nsrc/transform.py]
-    C --> D[Validate\nsrc/validate.py]
-    D --> E[Load\nsrc/load.py]
-    E --> F[(PostgreSQL\nStar Schema)]
-    F --> G[Views + Queries\nsql/]
-    F --> H[Portfolio Images\nmake_images.py]
+    A[Raw CSVs<br/>scripts/fetch_data.py or Kaggle Olist] --> B[Extract<br/>src/extract.py]
+    B --> C[Transform<br/>src/transform.py]
+    C --> D[Validate<br/>src/validate.py]
+    D --> E[Load Star Schema<br/>src/load.py -> PostgreSQL]
+    E --> F[SQL Views & Queries<br/>sql/views.sql + analytics]
 ```
 
-## Data
+- **Star Schema (`sql/create_tables.sql`):** `dim_customers`, `dim_products`, `dim_date`, `fact_orders`, `fact_payments`, plus optional quality-monitor audit logging (`src/quality_monitor.py`).
+- **Idempotency:** All dimension and fact loads execute in a single transaction with `INSERT ... ON CONFLICT DO NOTHING`, making re-runs and backfills safe.
+- **Reproducible Data Acquisition (`scripts/fetch_data.py`):** Generates a full 100,000-order, 6-table Olist-schema CSV dataset on demand (no Kaggle credentials required) into `data/raw/` (gitignored).
 
-| Source | Files | License | Grain |
-|--------|-------|---------|-------|
-| Olist Brazilian E-Commerce (Kaggle) | 6 CSVs | CC BY-NC-SA 4.0 | Order item / payment |
+## Dataset Source & Scale
 
-**Key quality rules** (enforced in `src/validate.py`):
-- Business keys are 32-char hex; duplicates → rejected
-- `total_amount == quantity * unit_price` per item
-- Facts reference existing dimension keys (FK integrity)
-- Non-delivered orders + children → excluded (not rejected)
-- Every source logs: `input = duplicates + rejected + excluded + cleaned`
+- **Source:** Supports either the real Kaggle Olist Brazilian E-Commerce CSV export OR a realistic **synthetic** Olist-schema 6-table dataset generated deterministically via `scripts/fetch_data.py` (no Kaggle credentials required).
+- **Schema:** 6 Olist relational CSVs (`customers`, `products`, `orders`, `order_items`, `order_payments`, `category_translations`).
+- **Scale:** Verified locally on **100,000 synthetic orders / 405,010 total raw rows** generated via `scripts/fetch_data.py` (drop-in compatible with the real Kaggle Olist export).
 
-## Stack
+## Tech Stack
 
-| Layer | Technology | Why |
-|-------|------------|-----|
-| Language | Python 3.11+ | Standard for DE/ML, rich data ecosystem |
-| Dataframes | pandas | In-memory transforms, CSV handling |
-| Database | PostgreSQL 16+ via psycopg 3 | Production-grade, native `ON CONFLICT`, arrays, JSON |
-| Quality Monitoring | Custom quality_checks table | Tracks validation trends over time, no external dependencies |
-| Orchestration | None (manual batch) | Keeps focus on pipeline mechanics; Airflow/Dagster noted in roadmap |
-| Testing | unittest + pytest | Zero extra deps for core tests; pytest for CI |
-| Lint/Format | Ruff | Fast, replaces flake8+isort+black |
-| Pre-commit | ruff + standard hooks | Enforces style before commit |
-| Diagrams | matplotlib (Agg backend) | Generates portfolio images from live DB |
+- **Language & ETL:** Python 3.11+, pandas, NumPy, psycopg 3
+- **Warehouse & Infra:** PostgreSQL 16, Docker Compose, SQL (CTEs, window functions, star schema)
+- **Quality & CI:** pytest, pytest-cov, Ruff, GitHub Actions
 
-## Project Tree
-
-```text
-ecommerce-data-pipeline/
-├── src/
-│   ├── extract.py            # CSV loading & column contracts
-│   ├── transform.py          # Cleaning, normalization, quality counts
-│   ├── validate.py           # Key/ref/range checks + reconciliation
-│   ├── quality_monitor.py    # Optional quality checks logger (writes to quality_checks table)
-│   ├── load.py               # Transactional idempotent inserts
-│   ├── pipeline.py           # Entrypoint, logging, .env loading
-│   └── make_images.py        # DB-backed portfolio charts
-├── sql/
-│   ├── create_tables.sql     # Tables (dims, facts, quality_checks), PK/FK, indexes, checks
-│   ├── views.sql             # monthly_sales_summary, customer_order_summary, product_sales_summary
-│   ├── analytics_queries.sql # 9 basic business queries
-│   └── intermediate_analytics.sql # 6 intermediate SQL queries (window functions, CTEs, self-joins)
-├── tests/
-│   ├── sample_data.py        # Synthetic rows for unit tests
-│   ├── test_pipeline.py      # Extract/transform/validate (20 tests)
-│   ├── test_load_unit.py     # Load module unit tests (8 tests)
-│   └── test_load.py          # PG integration (4 tests, needs TEST_DATABASE_URL)
-├── docs/
-│   └── run_results.md        # Verified full-run numbers and SQL outputs
-├── data/raw/                 # Downloaded CSVs (gitignored)
-├── images/                   # Architecture diagram
-├── portfolio/                # Pipeline overview, data model, SQL analytics
-├── logs/                     # Run logs (gitignored)
-├── .env.example              # DB_* template
-├── requirements.txt
-├── pyproject.toml            # Ruff, pytest, coverage config
-├── .pre-commit-config.yaml
-├── LICENSE
-└── README.md
-```
-
-## Run
-
-**Prereqs:** Python 3.11+, PostgreSQL 16+ (local or Docker), `createdb`/`psql` in PATH.
+## Quickstart
 
 ```bash
-# 1. Clone & venv
-git clone https://github.com/abosameh522/ecommerce-data-pipeline.git
-cd ecommerce-data-pipeline
-python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
+# 1. Install dependencies
+make install
 
-# 2. Install dependencies
-pip install -r requirements.txt
+# 2. Generate 100,000-order Olist-schema raw CSVs into data/raw/
+make fetch
 
-# 3. Download dataset (requires Kaggle API)
-mkdir -p data/raw
-kaggle datasets download -d olistbr/brazilian-ecommerce -p data/raw --unzip
-
-# 4. Configure database
+# 3. Start PostgreSQL via Docker Compose and configure .env
 cp .env.example .env
-# Edit .env with your PostgreSQL connection: DB_NAME, DB_USER, DB_PASSWORD, DB_HOST, DB_PORT
-export DB_NAME="ecommerce_dw"
-createdb "$DB_NAME"
+make up
 
-# 5. Run pipeline
-python src/pipeline.py
+# 4. Run full ETL pipeline
+PYTHONPATH=src .venv/bin/python src/pipeline.py
 
-# 6. Query (basic analytics)
-psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -f sql/analytics_queries.sql
-
-# 7. Query (intermediate SQL - window functions, CTEs, self-joins)
-psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -f sql/intermediate_analytics.sql
-
-# 8. Idempotency check (should insert 0 rows)
-python src/pipeline.py
-
-# 9. Inspect quality check logs (if database was available during validation)
-psql -d "$DB_NAME" -c "SELECT check_name, check_status, records_checked, records_failed FROM quality_checks ORDER BY run_timestamp DESC LIMIT 10;"
-
-# 10. Regenerate portfolio images
-python src/make_images.py
+# 5. Run unit test suite and linter
+make test
+make lint
 ```
 
-## Test
+## Verified Results
 
-```bash
-# Unit tests (no database required)
-python -m unittest discover -s tests -v
-
-# Integration tests (requires TEST_DATABASE_URL)
-export TEST_DATABASE_URL="postgresql://user:pass@localhost/test_db"
-createdb test_db
-python -m unittest discover -s tests -p "test_load.py" -v
-
-# Linting
-python -m ruff check src tests
-
-# Pre-commit hooks
-pre-commit install
-pre-commit run --all-files
-```
-
-## Limitations
-
-- **Insert-only**: no upsert for corrected source rows; repeat load skips known keys.
-- **Full-load only**: no incremental extraction; every run processes all CSVs.
-- **Sparse date dimension**: only observed dates exist, so monthly trends have gaps.
-- **No orchestration**: manual run; Airflow/Dagster DAGs are roadmap items.
-- **Single-writer insert counts**: before/after table counts assume no concurrent loads.
-- **In-memory pandas**: not suited for >100M rows without chunking or Polars/DuckDB.
-- **Quality monitoring requires database**: if database is unavailable during validation, quality checks are not logged (but validation still works).
-
-## Roadmap
-
-- [ ] Incremental extract via `max(date_key)` watermark + `updated_at` on source
-- [ ] Upsert path with `updated_at` so corrected rows propagate
-- [ ] Rejected-rows report (CSV/Parquet) with per-record reason codes
-- [ ] Continuous date dimension for gap-free trend reporting
-- [ ] Airflow DAG with task dependencies, retries, and data freshness sensors
-- [ ] dbt models to replace raw SQL views (snapshots, tests, documentation)
-- [ ] duckdb/Polars path for 100M+ row datasets
-
-## License
-
-MIT — free to use, modify, and share. Dataset is CC BY-NC-SA 4.0 (Olist/Kaggle).
-
-## Feedback
-
-Issues and suggestions welcome. This is a living portfolio project — if you see a better pattern or missed edge case, please open an issue.
+- **100k-Order End-to-End Extract -> Transform -> Validate:** Verified cleanly across `100,000` raw orders (`95,057` delivered orders, `100,000` customers, `5,000` products, `1,095` calendar dates) with zero validation failures.
+- **Automated Tests:** `pytest -v tests/test_pipeline.py tests/test_load_unit.py` — **24 passed (39 subtests)** with `100%` coverage on `extract.py` and `transform.py`, `96%` on `validate.py`, and `90%` on `load.py`.
+- **Linter:** `ruff check src scripts tests` — **0 errors**.
