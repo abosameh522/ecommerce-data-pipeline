@@ -23,8 +23,9 @@ flowchart LR
 
 ## Dataset Source & Scale
 
+- **Source:** Supports either the real Kaggle Olist Brazilian E-Commerce CSV export OR a realistic **synthetic** Olist-schema 6-table dataset generated deterministically via `scripts/fetch_data.py` (no Kaggle credentials required).
 - **Schema:** 6 Olist relational CSVs (`customers`, `products`, `orders`, `order_items`, `order_payments`, `category_translations`).
-- **Scale:** Verified on **100,000 orders / 405,010 total raw rows** generated via `scripts/fetch_data.py` (or drop-in compatible with the original Kaggle Olist export).
+- **Scale:** Verified locally on **100,000 synthetic orders / 405,010 total raw rows** generated via `scripts/fetch_data.py` (drop-in compatible with the real Kaggle Olist export).
 
 ## Tech Stack
 
