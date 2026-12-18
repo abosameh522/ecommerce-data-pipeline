@@ -1,12 +1,9 @@
--- Intermediate SQL Analytics: Window Functions, CTEs, Self-Joins
--- Demonstrates data engineering SQL skills beyond simple aggregations
+-- Intermediate SQL Analytics: Window Functions, CTEs, Self-Joins, and Delivery SLA
+-- Demonstrates production data engineering SQL patterns on the Olist Star Schema.
 
 -- ====================
 -- 1. RUNNING TOTAL & RANK: Monthly sales with cumulative revenue and month-over-month rank
 -- ====================
--- Window functions: SUM() OVER (ORDER BY ...), RANK() OVER (ORDER BY ...)
--- Business use: Track growth trajectory and identify peak periods
-
 WITH monthly_totals AS (
     SELECT
         d.year,
@@ -31,9 +28,6 @@ ORDER BY year, month;
 -- ====================
 -- 2. LEAD/LAG: Month-over-month growth rate
 -- ====================
--- Window functions: LAG() to access previous row
--- Business use: Identify acceleration or slowdown in sales trends
-
 WITH monthly_revenue AS (
     SELECT
         d.year * 100 + d.month AS year_month,
@@ -58,9 +52,6 @@ ORDER BY year_month;
 -- ====================
 -- 3. NTILE: Customer value quartiles (RFM-style segmentation)
 -- ====================
--- Window function: NTILE() for percentile bucketing
--- Business use: Identify high-value vs low-value customers for retention targeting
-
 WITH customer_lifetime AS (
     SELECT
         c.customer_unique_id,
@@ -84,42 +75,51 @@ LIMIT 20;
 
 
 -- ====================
--- 4. SELF-JOIN: Repeat purchasers (customers who ordered the same product category twice)
+-- 4. SELF-JOIN: Repeat purchasers (customers who ordered the same product category across multiple orders)
 -- ====================
--- Self-join on fact_orders to find repeat behavior
--- Business use: Identify product stickiness and cross-sell opportunities
-
+-- IMPORTANT: In Olist, customer_key (customer_id) is 1:1 with order_id.
+-- Repeat customer identity MUST be resolved via dim_customers.customer_unique_id.
 WITH customer_category_orders AS (
     SELECT DISTINCT
-        f.customer_key,
+        c.customer_unique_id,
         p.category,
         f.order_id,
         f.date_key
     FROM fact_orders f
+    JOIN dim_customers c ON c.customer_key = f.customer_key
     JOIN dim_products p ON p.product_key = f.product_key
+),
+repeat_pairs AS (
+    SELECT
+        a.customer_unique_id,
+        a.category,
+        a.order_id AS first_order_id,
+        b.order_id AS repeat_order_id
+    FROM customer_category_orders a
+    JOIN customer_category_orders b
+        ON a.customer_unique_id = b.customer_unique_id
+        AND a.category = b.category
+        AND a.order_id < b.order_id
 )
 SELECT
-    c.customer_unique_id,
-    a.category,
-    COUNT(DISTINCT a.order_id) AS times_purchased
-FROM customer_category_orders a
-JOIN customer_category_orders b
-    ON a.customer_key = b.customer_key
-    AND a.category = b.category
-    AND a.order_id < b.order_id  -- Self-join: find repeat purchases
-JOIN dim_customers c ON c.customer_key = a.customer_key
-GROUP BY c.customer_unique_id, a.category
-HAVING COUNT(DISTINCT a.order_id) >= 2
-ORDER BY times_purchased DESC, c.customer_unique_id
+    cco.customer_unique_id,
+    cco.category,
+    COUNT(DISTINCT cco.order_id) AS times_purchased
+FROM customer_category_orders cco
+WHERE EXISTS (
+    SELECT 1
+    FROM repeat_pairs rp
+    WHERE rp.customer_unique_id = cco.customer_unique_id
+      AND rp.category = cco.category
+)
+GROUP BY cco.customer_unique_id, cco.category
+ORDER BY times_purchased DESC, cco.customer_unique_id
 LIMIT 15;
 
 
 -- ====================
--- 5. COMPLEX CTE: Product affinity (frequently co-purchased categories)
+-- 5. COMPLEX CTE: Product affinity (frequently co-purchased categories in multi-item baskets)
 -- ====================
--- Multi-level CTE with self-join
--- Business use: Product recommendation engine, bundle optimization
-
 WITH order_categories AS (
     SELECT DISTINCT
         f.order_id,
@@ -135,7 +135,7 @@ category_pairs AS (
     FROM order_categories a
     JOIN order_categories b
         ON a.order_id = b.order_id
-        AND a.category < b.category  -- Avoid duplicate pairs and self-pairs
+        AND a.category < b.category
     GROUP BY a.category, b.category
 )
 SELECT
@@ -144,7 +144,7 @@ SELECT
     co_purchase_count,
     RANK() OVER (ORDER BY co_purchase_count DESC) AS affinity_rank
 FROM category_pairs
-WHERE co_purchase_count >= 10  -- Minimum support threshold
+WHERE co_purchase_count >= 5
 ORDER BY co_purchase_count DESC
 LIMIT 10;
 
@@ -152,9 +152,6 @@ LIMIT 10;
 -- ====================
 -- 6. WINDOW + FILTER: Top 3 products per category by revenue
 -- ====================
--- Window function: ROW_NUMBER() partitioned by category
--- Business use: Category-level merchandising and inventory prioritization
-
 WITH product_revenue AS (
     SELECT
         p.category,
@@ -175,3 +172,23 @@ SELECT
 FROM product_revenue
 WHERE category_rank <= 3
 ORDER BY category, category_rank;
+
+
+-- ====================
+-- 7. DELIVERY SLA: Late delivery rate and freight-to-price ratio by state
+-- ====================
+SELECT
+    c.state,
+    COUNT(DISTINCT f.order_id) AS orders,
+    ROUND(AVG(f.delivery_days), 2) AS avg_delivery_days,
+    ROUND(
+        100.0 * COUNT(DISTINCT f.order_id) FILTER (WHERE f.is_late_delivery IS TRUE)
+        / NULLIF(COUNT(DISTINCT f.order_id) FILTER (WHERE f.is_late_delivery IS NOT NULL), 0),
+        2
+    ) AS late_delivery_rate_pct,
+    ROUND(100.0 * SUM(f.freight_value) / NULLIF(SUM(f.total_amount), 0), 2) AS freight_to_item_pct
+FROM fact_orders f
+JOIN dim_customers c ON c.customer_key = f.customer_key
+GROUP BY c.state
+HAVING COUNT(DISTINCT f.order_id) >= 50
+ORDER BY late_delivery_rate_pct DESC;

@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   postgres:
     image: postgres:16-alpine
@@ -17,6 +15,23 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
+
+  etl:
+    build: .
+    container_name: ecommerce_pipeline_etl
+    profiles: ["etl"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-ecommerce_warehouse}
+      DB_USER: ${DB_USER:-pipeline_user}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
 
 volumes:
   postgres_data:

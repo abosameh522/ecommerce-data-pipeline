@@ -1,18 +1,21 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "ecommerce-data-pipeline"
-version = "1.0.0"
-description = "E-commerce ETL pipeline loading Olist data into PostgreSQL star schema"
+version = "2.0.0"
+description = "High-throughput Olist E-Commerce ETL pipeline and PostgreSQL 16 star-schema data warehouse"
 readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MIT"}
 authors = [{name = "Ahmed Sameh"}]
 dependencies = [
     "pandas>=2.2,<4",
+    "numpy>=1.26,<3",
+    "pyarrow>=15.0",
     "psycopg[binary]>=3.2,<4",
+    "python-dotenv>=1.0,<2",
     "matplotlib>=3.8,<4",
 ]
 
@@ -22,6 +25,12 @@ dev = [
     "pytest>=8.0",
     "pytest-cov>=6.0",
 ]
+
+[project.scripts]
+ecommerce-etl = "ecommerce_pipeline.pipeline:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [tool.ruff]
 line-length = 100
@@ -45,7 +54,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["src"]
+known-first-party = ["ecommerce_pipeline"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -56,13 +65,13 @@ addopts = [
     "-v",
     "--strict-markers",
     "--tb=short",
-    "--cov=src",
+    "--cov=ecommerce_pipeline",
     "--cov-report=term-missing",
 ]
 
 [tool.coverage.run]
-source = ["src"]
-omit = ["tests/*", "*/__init__.py"]
+source = ["src/ecommerce_pipeline"]
+omit = ["tests/*", "*/__init__.py", "src/ecommerce_pipeline/make_images.py"]
 
 [tool.coverage.report]
 exclude_lines = [
