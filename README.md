@@ -1,5 +1,10 @@
 # E-Commerce Data Pipeline & PostgreSQL 16 Star-Schema Warehouse
 
+[![CI](https://github.com/abosameh522/ecommerce-data-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/abosameh522/ecommerce-data-pipeline/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
+[![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-336791.svg)](https://www.postgresql.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 A production-grade batch ETL pipeline and dimensional data warehouse for the **Olist Brazilian E-Commerce** dataset (plus a 250k-order scaled synthetic generator). Built with **Python 3.12**, **PostgreSQL 16**, **native `COPY` + `TEMP` staging upserts**, **single-pass data validation**, **Parquet quarantine sinks**, and **Delivery SLA & merchandising analytics**.
 
 ![Architecture Overview](docs/images/architecture.png)

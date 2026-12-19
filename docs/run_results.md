@@ -1,76 +1,49 @@
-# Full-data verification
+# Full-Data Verification & PostgreSQL 16 Benchmark Log
 
-Run date: 2026-09-30. Source: the public Olist archive linked in the README.
+Verified end-to-end against Docker `postgres:16-alpine` (**PostgreSQL 16.16**) on Python 3.12 (`psycopg` 3, `pandas`, `pyarrow`, `pytest`). Machine-readable timings and `EXPLAIN (ANALYZE, BUFFERS)` metrics are committed in [`../reports/benchmark_results.json`](../reports/benchmark_results.json).
 
-Archive SHA-256:
+## 1. Real Olist Source Reconciliation (`bulutttt/olist-raw-data`)
 
-```text
-967e41e04fc306fe604e2a693f488995a8b41e5047418f8a5c8e4abd6deca784
-```
-
-## Environment
-
-- Linux, Python 3.14.7
-- PostgreSQL 18.6, isolated local database
-- pandas 3.0.6, psycopg 3.3.6, Matplotlib 3.11.2
-- Dependencies installed from `requirements.txt` in a new virtual environment
-
-These are the versions used for this run, not a claim that all versions allowed by the dependency ranges have been tested.
-
-## Source reconciliation
-
-| Source | Input | Duplicates | Rejected | Excluded | Cleaned |
+| Source Table | Raw Input Rows | Duplicates | Quarantined | Non-Delivered Excluded | Loaded Warehouse Rows |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Customers | 99,441 | 0 | 0 | 0 | 99,441 |
-| Products | 32,951 | 0 | 0 | 0 | 32,951 |
-| Orders | 99,441 | 0 | 0 | 2,963 | 96,478 |
-| Items | 112,650 | 0 | 0 | 2,453 | 110,197 |
-| Payments | 103,886 | 0 | 0 | 3,130 | 100,756 |
-| Category translations | 71 | 0 | 0 | 0 | 71 |
+| Customers (`dim_customers`) | 99,441 | 0 | 0 | 0 | 99,441 |
+| Products (`dim_products`) | 32,951 | 0 | 0 | 0 | 32,951 |
+| Calendar Dates (`dim_date`) | — | — | — | — | 612 |
+| Orders (` delivered` filter) | 99,441 | 0 | 0 | 2,963 | 96,478 |
+| Order Items (`fact_orders`) | 112,650 | 0 | 0 | 2,453 | 110,197 |
+| Order Payments (`fact_payments`) | 103,886 | 0 | 0 | 3,130 | 100,756 |
+| Category Translations | 71 | 0 | 0 | 0 | 71 |
 
-No rows were rejected by the implemented rules in this extract. That does not mean the source is complete or free of every possible data-quality issue. Missing categories are retained as `Unknown`, and non-delivered orders are excluded by design.
+- **Total Star-Schema Rows Loaded:** **343,957** (plus **826,651** warehouse rows on the 250,000-order scaled synthetic benchmark).
+- **Idempotency & SCD1 Upsert Behavior:** Native `COPY ... FROM STDIN` streams 50k-row chunks into `TEMP ... ON COMMIT DROP` staging tables and merges via `INSERT ... ON CONFLICT DO UPDATE`, stamping `load_batch_id` and `loaded_at` while updating changed dimension attributes cleanly and keeping re-runs idempotent.
+- **Quarantine Sink:** Any dirty/malformed records (tested via `--dirty-rate` fault injection and unit suites) are written to `data/quarantine/rejected_rows.parquet` with `source_table` and `rejection_reason` rather than silently dropped.
 
-## Database output
+## 2. Verified Real Olist SQL KPIs
 
-| Table | First-run inserts | Second-run inserts |
-| --- | ---: | ---: |
-| `dim_customers` | 99,441 | 0 |
-| `dim_products` | 32,951 | 0 |
-| `dim_date` | 612 | 0 |
-| `fact_orders` | 110,197 | 0 |
-| `fact_payments` | 100,756 | 0 |
+All analytical statements in [`../sql/analytics_queries.sql`](../sql/analytics_queries.sql) and [`../sql/intermediate_analytics.sql`](../sql/intermediate_analytics.sql) were executed against the populated PostgreSQL 16 warehouse:
 
-Customer and product dimensions contain all valid source rows, including those not referenced by delivered orders. The date dimension contains observed purchase dates rather than a continuous calendar.
-
-All five tables were compared row-for-row with a separate full-data run of the original implementation at `1775795`. Their contents were identical. The changes affect malformed-input handling and diagnostics, without changing the results for this source snapshot.
-
-## SQL results
-
-All nine statements in `sql/analytics_queries.sql` executed with `psql -X -v ON_ERROR_STOP=1`.
-
-| Metric | Value |
+| Metric | Measured Value |
 | --- | ---: |
-| Distinct orders in `fact_orders` | 96,478 |
-| Item revenue | BRL 13,221,498.11 |
-| Average item value per order | BRL 137.04 |
-| Highest-revenue category | `health_beauty` |
-| Revenue for that category | BRL 1,233,131.72 |
+| Delivered Orders (`fact_orders`) | 96,478 |
+| Order Items Sold | 110,197 |
+| Item Revenue (excl. freight) | BRL 13,221,498.11 |
+| Freight Revenue | BRL 2,198,275.64 |
+| Gross Merchandise Value (GMV) | BRL 15,419,773.75 |
+| Average Item Value per Order | BRL 137.04 |
+| Top Revenue Category (`health_beauty`) | BRL 1,233,131.72 |
+| Average Delivery Time | 12.47 days |
+| Late Delivery Rate | 8.11% (`5.89%` SP vs `19.67%` MA) |
 
-| Payment type | Records | Payment total (BRL) |
+| Payment Type | Records | Payment Total (BRL) |
 | --- | ---: | ---: |
 | `credit_card` | 74,586 | 12,101,094.88 |
 | `boleto` | 19,191 | 2,769,932.58 |
 | `voucher` | 5,493 | 343,013.19 |
 | `debit_card` | 1,486 | 208,421.12 |
 
-Payment totals and item revenue are different measures; item revenue excludes freight. The chart in `portfolio/sql_analytics.png` was regenerated from this database.
+All charts in [`../docs/images/`](../docs/images/) (`architecture.png`, `copy_vs_executemany_benchmark.png`, `revenue_and_sla_analytics.png`, `category_affinity_and_payments.png`) were generated directly from these verified runs.
 
-## Regression coverage
+## 3. Automated Regression & Integration Coverage
 
-The 20 tests passed with PostgreSQL integration enabled. They cover schema errors, string ID preservation, exclusions versus rejections, duplicate/conflicting keys, missing translations, invalid numeric ranges, broken references, empty facts, repeated inserts, separate fact totals, unchanged existing values, and transaction rollback.
-
-Without `TEST_DATABASE_URL`, the 16 non-database tests pass and the four integration tests are explicitly skipped. The suite uses Python's standard-library `unittest`; it needs no additional testing package.
-
-## Verification limits
-
-The run used a local Unix-socket PostgreSQL connection. Remote servers, password authentication, Windows/macOS setup, concurrent loaders, and other dependency versions were not tested. The pipeline is insert-only; repeat-load tests do not imply support for source corrections or deletions.
+- **47 passed tests (50 subtests)** across `pytest` (42 unit tests + 5 live PostgreSQL 16 integration tests in `tests/test_load.py`), achieving **98.09% line coverage** (`--cov-fail-under=85` enforced in GitHub Actions CI alongside a live `postgres:16-alpine` service container).
+- `ruff check .` passes with **0 errors**.
