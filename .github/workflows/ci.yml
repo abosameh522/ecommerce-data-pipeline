@@ -2,16 +2,24 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - "upgrade/**"
   pull_request:
-    branches: [main]
+    branches:
+      - main
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint-and-test:
-    name: Lint and unit tests
+    name: Lint, DAG checks, and unit tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,11 +34,60 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
 
-      - name: Lint
+      - name: Ruff lint
         run: ruff check .
 
-      - name: Unit tests
+      - name: Ruff format check
+        run: ruff format --check .
+
+      - name: Static DAG checks
+        run: python -m pytest tests/test_dags.py -v --no-cov
+
+      - name: Unit tests and coverage gate
         run: python -m pytest tests/ --ignore=tests/test_load.py -v --cov=ecommerce_pipeline --cov-report=term-missing --cov-fail-under=85
+
+  sql-and-dbt:
+    name: SQLFluff and dbt parse
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16.16-alpine
+        env:
+          POSTGRES_USER: pipeline_user
+          POSTGRES_PASSWORD: ci_sql_lint_password
+          POSTGRES_DB: ecommerce_warehouse
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pipeline_user -d ecommerce_warehouse"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_NAME: ecommerce_warehouse
+      DB_USER: pipeline_user
+      DB_PASSWORD: ci_sql_lint_password
+      DBT_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dbt and SQLFluff
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r docker/requirements-dbt.txt "sqlfluff==4.6.1" "sqlfluff-templater-dbt==4.6.1"
+
+      - name: Parse dbt project
+        run: dbt parse --project-dir dbt --profiles-dir dbt --target-path /tmp/dbt-target --log-path /tmp/dbt-logs
+
+      - name: Lint dbt SQL with SQLFluff
+        run: sqlfluff lint dbt/models dbt/snapshots dbt/tests
 
   integration-tests:
     name: PostgreSQL 16 integration tests
@@ -38,25 +95,25 @@ jobs:
     needs: lint-and-test
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16.16-alpine
         env:
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
+          POSTGRES_PASSWORD: ci_integration_password
           POSTGRES_DB: ecommerce_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres"
+          --health-cmd "pg_isready -U postgres -d ecommerce_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
     env:
-      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ecommerce_test
+      TEST_DATABASE_URL: postgresql://postgres:ci_integration_password@localhost:5432/ecommerce_test
       DB_HOST: localhost
       DB_PORT: "5432"
       DB_NAME: ecommerce_test
       DB_USER: postgres
-      DB_PASSWORD: postgres
+      DB_PASSWORD: ci_integration_password
     steps:
       - uses: actions/checkout@v4
 
@@ -79,8 +136,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Scan tracked files for common credential patterns
+      - name: Scan tracked files for credential patterns
         run: |
+          if git ls-files | grep -E '(^|/)\.env(\.|$)' | grep -vEq '(^|/)\.env\.example$'; then
+            echo "::error::Environment file tracked in git"
+            exit 1
+          fi
           if git ls-files -z | xargs -0 grep -En "sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}|xox[baprs]-[A-Za-z0-9-]+|BEGIN (RSA|EC|DSA|OPENSSH) PRIVATE KEY"; then
             echo "::error::Potential credential found in tracked files"
             exit 1

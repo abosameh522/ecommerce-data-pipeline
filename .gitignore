@@ -10,11 +10,16 @@ __pycache__/
 olist.zip
 data/raw/*
 !data/raw/.gitkeep
+data/landing/*
+!data/landing/.gitkeep
 data/quarantine/*
 !data/quarantine/.gitkeep
 data/synthetic/*
 logs/*
 !logs/.gitkeep
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
 .coverage
 .pytest_cache/
 *.pyc

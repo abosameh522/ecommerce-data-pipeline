@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import unittest
+from datetime import date
+from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -11,23 +13,24 @@ import pandas as pd
 from sample_data import raw_tables
 
 from ecommerce_pipeline.load import (
+    LOAD_ORDER,
     _copy_dataframe,
-    _prepare_fact_orders,
-    _prepare_fact_payments,
     _to_python_scalar,
     connect,
-    count_rows,
-    load,
+    count_partition_rows,
+    fetch_existing_raw_keys,
+    init_warehouse,
+    load_partition,
 )
 from ecommerce_pipeline.transform import transform
 from ecommerce_pipeline.validate import validate
 
+BATCH_DATE = "2024-06-01"
+
 
 class LoadUnitTests(unittest.TestCase):
-    """Test load.py COPY staging and executemany paths with mocked psycopg connections."""
-
     def setUp(self):
-        self.clean, _ = transform(raw_tables())
+        self.clean, _ = transform(raw_tables(), batch_date=BATCH_DATE)
         validate(self.clean)
 
     @patch("ecommerce_pipeline.load.psycopg.connect")
@@ -57,159 +60,101 @@ class LoadUnitTests(unittest.TestCase):
             connect_timeout=10,
         )
 
-    def test_count_rows_executes_select(self):
+    def test_init_warehouse_executes_sql_file(self):
         mock_cursor = MagicMock()
-        mock_cursor.fetchone.return_value = (42,)
-        result = count_rows(mock_cursor, "dim_customers")
-        self.assertEqual(result, 42)
+        init_warehouse(mock_cursor)
         mock_cursor.execute.assert_called_once()
-        self.assertIn("SELECT COUNT(*) FROM", str(mock_cursor.execute.call_args[0][0]))
+        sql_text = mock_cursor.execute.call_args[0][0]
+        self.assertIn("CREATE TABLE IF NOT EXISTS raw.sellers", sql_text)
+        self.assertIn("audit.dq_audit_log", sql_text)
 
-    def test_copy_dataframe_streams_csv_chunks(self):
+    def test_count_partition_rows_uses_batch_date(self):
+        mock_cursor = MagicMock()
+        mock_cursor.fetchone.return_value = (12,)
+        count = count_partition_rows(mock_cursor, "raw", "orders", BATCH_DATE)
+        self.assertEqual(count, 12)
+        self.assertEqual(mock_cursor.execute.call_args[0][1], (date(2024, 6, 1),))
+
+    def test_fetch_existing_raw_keys_excludes_active_batch_date(self):
+        mock_cursor = MagicMock()
+        mock_cursor.fetchall.side_effect = [[("c1",)], [("s1",)], [("p1",)], [("o1",)]]
+        keys = fetch_existing_raw_keys(mock_cursor, exclude_batch_date=BATCH_DATE)
+        self.assertEqual(
+            keys, {"customers": {"c1"}, "sellers": {"s1"}, "products": {"p1"}, "orders": {"o1"}}
+        )
+        self.assertEqual(mock_cursor.execute.call_count, 4)
+        for call in mock_cursor.execute.call_args_list:
+            self.assertEqual(call[0][1], (date(2024, 6, 1),))
+
+    def test_fetch_existing_raw_keys_without_exclusion(self):
+        mock_cursor = MagicMock()
+        mock_cursor.fetchall.side_effect = [[], [], [], []]
+        keys = fetch_existing_raw_keys(mock_cursor)
+        self.assertEqual(
+            keys, {"customers": set(), "sellers": set(), "products": set(), "orders": set()}
+        )
+
+    def test_copy_dataframe_streams_decimal_and_null_chunks(self):
         mock_cursor = MagicMock()
         mock_copy = MagicMock()
         mock_cursor.copy.return_value.__enter__.return_value = mock_copy
-
-        df = pd.DataFrame({"a": [1, 2, 3], "b": ["x", None, "z"]})
-        _copy_dataframe(mock_cursor, "stg_test", ["a", "b"], df, chunk_size=2)
+        df = pd.DataFrame({"a": [1, 2, 3], "amt": [Decimal("10.50"), Decimal("0.30"), None]})
+        _copy_dataframe(mock_cursor, "stg_test", ["a", "amt"], df, chunk_size=2)
         mock_cursor.copy.assert_called_once()
         self.assertEqual(mock_copy.write.call_count, 2)
-        first_chunk = mock_copy.write.call_args_list[0][0][0]
-        self.assertIn("\\N", first_chunk)
+        self.assertIn("10.50", mock_copy.write.call_args_list[0][0][0])
+        self.assertIn("\\N", mock_copy.write.call_args_list[1][0][0])
 
     def test_copy_dataframe_skips_empty_frame(self):
         mock_cursor = MagicMock()
         _copy_dataframe(mock_cursor, "stg_test", ["a"], pd.DataFrame(columns=["a"]))
         mock_cursor.copy.assert_not_called()
 
-    def test_to_python_scalar_handles_na_and_numpy(self):
+    def test_to_python_scalar_preserves_decimal(self):
         self.assertIsNone(_to_python_scalar(pd.NA))
         self.assertIsNone(_to_python_scalar(float("nan")))
+        self.assertEqual(_to_python_scalar(Decimal("12.34")), Decimal("12.34"))
         self.assertEqual(_to_python_scalar(np.int64(7)), 7)
-        self.assertEqual(_to_python_scalar("abc"), "abc")
+        self.assertEqual(_to_python_scalar(pd.Timestamp("2024-06-01")).year, 2024)
 
     def test_unsupported_load_method_raises(self):
         with self.assertRaisesRegex(ValueError, "Unsupported load method"):
-            load(self.clean, method="bulk_invalid")
+            load_partition(self.clean, BATCH_DATE, method="invalid")
 
     @patch("ecommerce_pipeline.load.connect")
-    def test_load_copy_uses_temp_staging_and_upsert(self, mock_connect):
+    def test_load_partition_copy_deletes_and_copies_all_7_tables(self, mock_connect):
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
-        mock_cursor.fetchone.return_value = (0,)
-        mock_cursor.fetchall.side_effect = [
-            [(cid, idx + 1) for idx, cid in enumerate(self.clean["customers"]["customer_id"])],
-            [(pid, idx + 1) for idx, pid in enumerate(self.clean["products"]["product_id"])],
-        ]
         mock_conn.cursor.return_value.__enter__.return_value = mock_cursor
         mock_connect.return_value.__enter__.return_value = mock_conn
 
-        result = load(self.clean, method="copy", batch_id="batch_copy_1")
-        self.assertEqual(
-            set(result.keys()),
-            {"dim_customers", "dim_products", "dim_date", "fact_orders", "fact_payments"},
-        )
-        # 5 COPY streams (3 dims + 2 facts)
-        self.assertEqual(mock_cursor.copy.call_count, 5)
-        executed_sql = " ".join(str(c[0][0]) for c in mock_cursor.execute.call_args_list)
-        self.assertIn("CREATE TEMP TABLE stg_dim_customers", executed_sql)
-        self.assertIn("CREATE TEMP TABLE stg_fact_orders", executed_sql)
-        self.assertIn("ON CONFLICT (customer_id) DO UPDATE", executed_sql)
-        self.assertIn("ON CONFLICT (order_id, order_item_id) DO UPDATE", executed_sql)
-        self.assertIn("ON CONFLICT (order_id, payment_sequential) DO UPDATE", executed_sql)
+        counts = load_partition(self.clean, BATCH_DATE, method="copy", batch_id="b1")
+        self.assertEqual(len(counts), len(LOAD_ORDER))
+        self.assertEqual(mock_cursor.copy.call_count, 7)
+        executed = [str(c[0][0]) for c in mock_cursor.execute.call_args_list]
+        self.assertTrue(any("DELETE FROM" in q for q in executed))
+        self.assertTrue(any("CREATE TEMP TABLE" in q and "ON COMMIT DROP" in q for q in executed))
+        self.assertTrue(any("INSERT INTO" in q for q in executed))
 
     @patch("ecommerce_pipeline.load.connect")
-    def test_load_executemany_uses_upsert_on_all_tables(self, mock_connect):
+    def test_load_partition_executemany_loads_all_7_tables(self, mock_connect):
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
-        mock_cursor.fetchone.return_value = (0,)
-        mock_cursor.fetchall.side_effect = [
-            [(cid, idx + 1) for idx, cid in enumerate(self.clean["customers"]["customer_id"])],
-            [(pid, idx + 1) for idx, pid in enumerate(self.clean["products"]["product_id"])],
-        ]
         mock_conn.cursor.return_value.__enter__.return_value = mock_cursor
         mock_connect.return_value.__enter__.return_value = mock_conn
 
-        load(self.clean, method="executemany", batch_id="batch_exec_1")
-        insert_calls = list(mock_cursor.executemany.call_args_list)
-        self.assertEqual(len(insert_calls), 5)
-        for call in insert_calls:
-            self.assertIn("ON CONFLICT", call[0][0])
-            self.assertIn("DO UPDATE", call[0][0])
+        counts = load_partition(self.clean, BATCH_DATE, method="executemany", batch_id="b2")
+        self.assertEqual(len(counts), 7)
+        self.assertEqual(mock_cursor.executemany.call_count, 7)
 
-    @patch("ecommerce_pipeline.load.connect")
-    def test_load_returns_inserted_counts(self, mock_connect):
+    def test_load_partition_handles_empty_dataframes(self):
+        empty_clean = {name: frame.iloc[0:0].copy() for name, frame in self.clean.items()}
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
-        call_count = [0]
-
-        def fetchone_side_effect():
-            call_count[0] += 1
-            return (0,) if call_count[0] % 2 == 1 else (5,)
-
-        mock_cursor.fetchone.side_effect = fetchone_side_effect
-        mock_cursor.fetchall.side_effect = [
-            [(cid, idx + 1) for idx, cid in enumerate(self.clean["customers"]["customer_id"])],
-            [(pid, idx + 1) for idx, pid in enumerate(self.clean["products"]["product_id"])],
-        ]
         mock_conn.cursor.return_value.__enter__.return_value = mock_cursor
-        mock_connect.return_value.__enter__.return_value = mock_conn
 
-        result = load(self.clean, method="copy")
-        for count in result.values():
-            self.assertEqual(count, 5)
-
-    @patch("ecommerce_pipeline.load.connect")
-    def test_load_handles_empty_dataframes(self, mock_connect):
-        empty_clean = {
-            "customers": pd.DataFrame(
-                columns=["customer_id", "customer_unique_id", "city", "state"]
-            ),
-            "products": pd.DataFrame(columns=["product_id", "category"]),
-            "dates": pd.DataFrame(columns=["date_key", "full_date", "year", "month", "day"]),
-            "orders": pd.DataFrame(columns=["order_id", "customer_id", "date_key"]),
-            "items": pd.DataFrame(
-                columns=[
-                    "order_id",
-                    "order_item_id",
-                    "product_id",
-                    "quantity",
-                    "unit_price",
-                    "total_amount",
-                ]
-            ),
-            "payments": pd.DataFrame(
-                columns=["order_id", "payment_sequential", "payment_type", "payment_amount"]
-            ),
-        }
-        mock_conn = MagicMock()
-        mock_cursor = MagicMock()
-        mock_cursor.fetchone.return_value = (0,)
-        mock_cursor.fetchall.return_value = []
-        mock_conn.cursor.return_value.__enter__.return_value = mock_cursor
-        mock_connect.return_value.__enter__.return_value = mock_conn
-
-        result = load(empty_clean, method="copy")
+        counts = load_partition(empty_clean, BATCH_DATE, method="copy", connection=mock_conn)
         self.assertEqual(mock_cursor.copy.call_count, 0)
-        for count in result.values():
-            self.assertEqual(count, 0)
-
-    def test_prepare_fact_helpers_handle_empty_and_minimal_columns(self):
-        empty_orders = _prepare_fact_orders(
-            {"items": pd.DataFrame(), "orders": pd.DataFrame()}, {}, {}
-        )
-        empty_payments = _prepare_fact_payments(
-            {"payments": pd.DataFrame(), "orders": pd.DataFrame()}, {}
-        )
-        self.assertTrue(empty_orders.empty)
-        self.assertTrue(empty_payments.empty)
-
-    @patch("ecommerce_pipeline.load.connect")
-    def test_load_connection_failure_propagates(self, mock_connect):
-        mock_connect.side_effect = RuntimeError("connection failed")
-        with self.assertRaisesRegex(RuntimeError, "connection failed"):
-            load(self.clean)
-
-
-if __name__ == "__main__":
-    unittest.main()
+        self.assertTrue(all(v == 0 for v in counts.values()))
+        # Still deletes the target batch_date across all 7 tables
+        self.assertEqual(mock_cursor.execute.call_count, 7)

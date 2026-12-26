@@ -1,768 +1,804 @@
 {
-  "generated_at_utc": "2026-12-18T23:51:09.412676+00:00",
+  "generated_at_utc": "2026-12-26T21:16:55.059575+00:00",
   "postgresql_version": "16.16",
-  "datasets": {
-    "real_olist": {
-      "source": "HuggingFace bulutttt/olist-raw-data",
-      "raw_row_counts": {
-        "olist_customers_dataset.csv": 99441,
-        "olist_products_dataset.csv": 32951,
-        "olist_orders_dataset.csv": 99441,
-        "olist_order_items_dataset.csv": 112650,
-        "olist_order_payments_dataset.csv": 103886,
-        "product_category_name_translation.csv": 71
-      },
-      "transform_report": {
-        "customers": {
-          "input": 99441,
-          "duplicates": 0,
-          "rejected": 0,
-          "excluded": 0,
-          "cleaned": 99441
+  "warehouse_schema": "marts",
+  "target_month": "2017-11",
+  "samples": {
+    "order_status": "canceled",
+    "customer_sk": "0000666486bcd3b821c57878b1646e0d",
+    "seller_sk": "0075869376c1b7e182b586dc6b0b6d00"
+  },
+  "runs_per_query": 3,
+  "warmup_runs": 1,
+  "assertions": {
+    "assert_pruning": true,
+    "assert_index_usage": true
+  },
+  "all_passed": true,
+  "failures": [],
+  "tables": {
+    "fct_orders": {
+      "schema": "marts",
+      "table": "fct_orders",
+      "relkind": "p",
+      "total_rows": 98992,
+      "attached_partition_count": 25,
+      "attached_partitions": [
+        "fct_orders_y2016m09",
+        "fct_orders_y2016m10",
+        "fct_orders_y2016m12",
+        "fct_orders_y2017m01",
+        "fct_orders_y2017m02",
+        "fct_orders_y2017m03",
+        "fct_orders_y2017m04",
+        "fct_orders_y2017m05",
+        "fct_orders_y2017m06",
+        "fct_orders_y2017m07",
+        "fct_orders_y2017m08",
+        "fct_orders_y2017m09",
+        "fct_orders_y2017m10",
+        "fct_orders_y2017m11",
+        "fct_orders_y2017m12",
+        "fct_orders_y2018m01",
+        "fct_orders_y2018m02",
+        "fct_orders_y2018m03",
+        "fct_orders_y2018m04",
+        "fct_orders_y2018m05",
+        "fct_orders_y2018m06",
+        "fct_orders_y2018m07",
+        "fct_orders_y2018m08",
+        "fct_orders_y2018m09",
+        "fct_orders_y2018m10"
+      ],
+      "partition_bounds": {
+        "fct_orders_y2016m09": {
+          "from": "2016-09-01",
+          "to": "2016-10-01"
         },
-        "products": {
-          "input": 32951,
-          "duplicates": 0,
-          "rejected": 0,
-          "excluded": 0,
-          "cleaned": 32951
+        "fct_orders_y2016m10": {
+          "from": "2016-10-01",
+          "to": "2016-11-01"
         },
-        "orders": {
-          "input": 99441,
-          "duplicates": 0,
-          "rejected": 0,
-          "excluded": 2963,
-          "cleaned": 96478
+        "fct_orders_y2016m12": {
+          "from": "2016-12-01",
+          "to": "2017-01-01"
         },
-        "items": {
-          "input": 112650,
-          "duplicates": 0,
-          "rejected": 0,
-          "excluded": 2453,
-          "cleaned": 110197
+        "fct_orders_y2017m01": {
+          "from": "2017-01-01",
+          "to": "2017-02-01"
         },
-        "payments": {
-          "input": 103886,
-          "duplicates": 0,
-          "rejected": 0,
-          "excluded": 3130,
-          "cleaned": 100756
+        "fct_orders_y2017m02": {
+          "from": "2017-02-01",
+          "to": "2017-03-01"
         },
-        "categories": {
-          "input": 71,
-          "duplicates": 0,
-          "rejected": 0,
-          "excluded": 0,
-          "cleaned": 71
+        "fct_orders_y2017m03": {
+          "from": "2017-03-01",
+          "to": "2017-04-01"
+        },
+        "fct_orders_y2017m04": {
+          "from": "2017-04-01",
+          "to": "2017-05-01"
+        },
+        "fct_orders_y2017m05": {
+          "from": "2017-05-01",
+          "to": "2017-06-01"
+        },
+        "fct_orders_y2017m06": {
+          "from": "2017-06-01",
+          "to": "2017-07-01"
+        },
+        "fct_orders_y2017m07": {
+          "from": "2017-07-01",
+          "to": "2017-08-01"
+        },
+        "fct_orders_y2017m08": {
+          "from": "2017-08-01",
+          "to": "2017-09-01"
+        },
+        "fct_orders_y2017m09": {
+          "from": "2017-09-01",
+          "to": "2017-10-01"
+        },
+        "fct_orders_y2017m10": {
+          "from": "2017-10-01",
+          "to": "2017-11-01"
+        },
+        "fct_orders_y2017m11": {
+          "from": "2017-11-01",
+          "to": "2017-12-01"
+        },
+        "fct_orders_y2017m12": {
+          "from": "2017-12-01",
+          "to": "2018-01-01"
+        },
+        "fct_orders_y2018m01": {
+          "from": "2018-01-01",
+          "to": "2018-02-01"
+        },
+        "fct_orders_y2018m02": {
+          "from": "2018-02-01",
+          "to": "2018-03-01"
+        },
+        "fct_orders_y2018m03": {
+          "from": "2018-03-01",
+          "to": "2018-04-01"
+        },
+        "fct_orders_y2018m04": {
+          "from": "2018-04-01",
+          "to": "2018-05-01"
+        },
+        "fct_orders_y2018m05": {
+          "from": "2018-05-01",
+          "to": "2018-06-01"
+        },
+        "fct_orders_y2018m06": {
+          "from": "2018-06-01",
+          "to": "2018-07-01"
+        },
+        "fct_orders_y2018m07": {
+          "from": "2018-07-01",
+          "to": "2018-08-01"
+        },
+        "fct_orders_y2018m08": {
+          "from": "2018-08-01",
+          "to": "2018-09-01"
+        },
+        "fct_orders_y2018m09": {
+          "from": "2018-09-01",
+          "to": "2018-10-01"
+        },
+        "fct_orders_y2018m10": {
+          "from": "2018-10-01",
+          "to": "2018-11-01"
         }
-      }
+      },
+      "indexes": [
+        {
+          "name": "fct_orders_pkey",
+          "definition": "CREATE UNIQUE INDEX fct_orders_pkey ON ONLY marts.fct_orders USING btree (order_id, order_purchase_date)"
+        },
+        {
+          "name": "idx_fct_orders_customer_date",
+          "definition": "CREATE INDEX idx_fct_orders_customer_date ON ONLY marts.fct_orders USING btree (customer_sk, order_purchase_date)"
+        },
+        {
+          "name": "idx_fct_orders_purchase_date_brin",
+          "definition": "CREATE INDEX idx_fct_orders_purchase_date_brin ON ONLY marts.fct_orders USING brin (order_purchase_date) WITH (pages_per_range='32')"
+        },
+        {
+          "name": "idx_fct_orders_status_date",
+          "definition": "CREATE INDEX idx_fct_orders_status_date ON ONLY marts.fct_orders USING btree (order_status, order_purchase_date)"
+        }
+      ],
+      "partitioned_total_bytes": 49496064,
+      "baseline_total_bytes": 29892608
     },
-    "scaled_synthetic_250k": {
-      "source": "scripts/fetch_data.py --source synthetic --orders 250000 --seed 42",
-      "raw_row_counts": {
-        "olist_customers_dataset.csv": 250000,
-        "olist_products_dataset.csv": 12500,
-        "olist_orders_dataset.csv": 250000,
-        "olist_order_items_dataset.csv": 322551,
-        "olist_order_payments_dataset.csv": 270233,
-        "product_category_name_translation.csv": 10
-      },
-      "transform_report": {
-        "customers": {
-          "input": 250000,
-          "duplicates": 0,
-          "rejected": 0,
-          "excluded": 0,
-          "cleaned": 250000
+    "fct_order_items": {
+      "schema": "marts",
+      "table": "fct_order_items",
+      "relkind": "p",
+      "total_rows": 112102,
+      "attached_partition_count": 24,
+      "attached_partitions": [
+        "fct_order_items_y2016m09",
+        "fct_order_items_y2016m10",
+        "fct_order_items_y2016m12",
+        "fct_order_items_y2017m01",
+        "fct_order_items_y2017m02",
+        "fct_order_items_y2017m03",
+        "fct_order_items_y2017m04",
+        "fct_order_items_y2017m05",
+        "fct_order_items_y2017m06",
+        "fct_order_items_y2017m07",
+        "fct_order_items_y2017m08",
+        "fct_order_items_y2017m09",
+        "fct_order_items_y2017m10",
+        "fct_order_items_y2017m11",
+        "fct_order_items_y2017m12",
+        "fct_order_items_y2018m01",
+        "fct_order_items_y2018m02",
+        "fct_order_items_y2018m03",
+        "fct_order_items_y2018m04",
+        "fct_order_items_y2018m05",
+        "fct_order_items_y2018m06",
+        "fct_order_items_y2018m07",
+        "fct_order_items_y2018m08",
+        "fct_order_items_y2018m09"
+      ],
+      "partition_bounds": {
+        "fct_order_items_y2016m09": {
+          "from": "2016-09-01",
+          "to": "2016-10-01"
         },
-        "products": {
-          "input": 12500,
-          "duplicates": 0,
-          "rejected": 0,
-          "excluded": 0,
-          "cleaned": 12500
+        "fct_order_items_y2016m10": {
+          "from": "2016-10-01",
+          "to": "2016-11-01"
         },
-        "orders": {
-          "input": 250000,
-          "duplicates": 0,
-          "rejected": 0,
-          "excluded": 12553,
-          "cleaned": 237447
+        "fct_order_items_y2016m12": {
+          "from": "2016-12-01",
+          "to": "2017-01-01"
         },
-        "items": {
-          "input": 322551,
-          "duplicates": 0,
-          "rejected": 0,
-          "excluded": 16181,
-          "cleaned": 306370
+        "fct_order_items_y2017m01": {
+          "from": "2017-01-01",
+          "to": "2017-02-01"
         },
-        "payments": {
-          "input": 270233,
-          "duplicates": 0,
-          "rejected": 0,
-          "excluded": 13547,
-          "cleaned": 256686
+        "fct_order_items_y2017m02": {
+          "from": "2017-02-01",
+          "to": "2017-03-01"
         },
-        "categories": {
-          "input": 10,
-          "duplicates": 0,
-          "rejected": 0,
-          "excluded": 0,
-          "cleaned": 10
+        "fct_order_items_y2017m03": {
+          "from": "2017-03-01",
+          "to": "2017-04-01"
+        },
+        "fct_order_items_y2017m04": {
+          "from": "2017-04-01",
+          "to": "2017-05-01"
+        },
+        "fct_order_items_y2017m05": {
+          "from": "2017-05-01",
+          "to": "2017-06-01"
+        },
+        "fct_order_items_y2017m06": {
+          "from": "2017-06-01",
+          "to": "2017-07-01"
+        },
+        "fct_order_items_y2017m07": {
+          "from": "2017-07-01",
+          "to": "2017-08-01"
+        },
+        "fct_order_items_y2017m08": {
+          "from": "2017-08-01",
+          "to": "2017-09-01"
+        },
+        "fct_order_items_y2017m09": {
+          "from": "2017-09-01",
+          "to": "2017-10-01"
+        },
+        "fct_order_items_y2017m10": {
+          "from": "2017-10-01",
+          "to": "2017-11-01"
+        },
+        "fct_order_items_y2017m11": {
+          "from": "2017-11-01",
+          "to": "2017-12-01"
+        },
+        "fct_order_items_y2017m12": {
+          "from": "2017-12-01",
+          "to": "2018-01-01"
+        },
+        "fct_order_items_y2018m01": {
+          "from": "2018-01-01",
+          "to": "2018-02-01"
+        },
+        "fct_order_items_y2018m02": {
+          "from": "2018-02-01",
+          "to": "2018-03-01"
+        },
+        "fct_order_items_y2018m03": {
+          "from": "2018-03-01",
+          "to": "2018-04-01"
+        },
+        "fct_order_items_y2018m04": {
+          "from": "2018-04-01",
+          "to": "2018-05-01"
+        },
+        "fct_order_items_y2018m05": {
+          "from": "2018-05-01",
+          "to": "2018-06-01"
+        },
+        "fct_order_items_y2018m06": {
+          "from": "2018-06-01",
+          "to": "2018-07-01"
+        },
+        "fct_order_items_y2018m07": {
+          "from": "2018-07-01",
+          "to": "2018-08-01"
+        },
+        "fct_order_items_y2018m08": {
+          "from": "2018-08-01",
+          "to": "2018-09-01"
+        },
+        "fct_order_items_y2018m09": {
+          "from": "2018-09-01",
+          "to": "2018-10-01"
         }
-      }
+      },
+      "indexes": [
+        {
+          "name": "fct_order_items_pkey",
+          "definition": "CREATE UNIQUE INDEX fct_order_items_pkey ON ONLY marts.fct_order_items USING btree (order_id, order_item_id, order_purchase_date)"
+        },
+        {
+          "name": "idx_fct_order_items_product_date",
+          "definition": "CREATE INDEX idx_fct_order_items_product_date ON ONLY marts.fct_order_items USING btree (product_sk, order_purchase_date)"
+        },
+        {
+          "name": "idx_fct_order_items_purchase_date_brin",
+          "definition": "CREATE INDEX idx_fct_order_items_purchase_date_brin ON ONLY marts.fct_order_items USING brin (order_purchase_date) WITH (pages_per_range='32')"
+        },
+        {
+          "name": "idx_fct_order_items_seller_date",
+          "definition": "CREATE INDEX idx_fct_order_items_seller_date ON ONLY marts.fct_order_items USING btree (seller_sk, order_purchase_date)"
+        }
+      ],
+      "partitioned_total_bytes": 56664064,
+      "baseline_total_bytes": 29892608
     }
   },
-  "load_benchmarks": {
-    "real_olist": {
-      "copy": {
-        "method": "copy",
-        "total_rows": 343957,
-        "inserted_by_table": {
-          "dim_customers": 99441,
-          "dim_products": 32951,
-          "dim_date": 612,
-          "fact_orders": 110197,
-          "fact_payments": 100756
-        },
-        "elapsed_seconds": 9.972,
-        "rows_per_second": 34490.8
+  "queries": [
+    {
+      "query": "single_month_revenue_sla",
+      "table": "fct_orders",
+      "description": "Single-month revenue and SLA aggregation (2017-11-01 to 2017-12-01)",
+      "expect_pruning": true,
+      "expect_index": false,
+      "expected_partitions": [
+        "fct_orders_y2017m11"
+      ],
+      "baseline": {
+        "execution_time_ms": 17.74,
+        "planning_time_ms": 0.086,
+        "shared_hit_blocks": 3648,
+        "shared_read_blocks": 0,
+        "total_shared_blocks": 3648,
+        "temp_read_blocks": 0,
+        "temp_written_blocks": 0,
+        "actual_rows": 1,
+        "subplans_removed": 0,
+        "scan_types": [
+          "Seq Scan(fct_orders)"
+        ],
+        "index_names": [],
+        "uses_index": false,
+        "scanned_relations": [
+          "fct_orders"
+        ],
+        "scanned_partitions": [],
+        "all_execution_times_ms": [
+          17.704,
+          18.341,
+          17.74
+        ]
       },
-      "executemany": {
-        "method": "executemany",
-        "total_rows": 343957,
-        "inserted_by_table": {
-          "dim_customers": 99441,
-          "dim_products": 32951,
-          "dim_date": 612,
-          "fact_orders": 110197,
-          "fact_payments": 100756
-        },
-        "elapsed_seconds": 13.018,
-        "rows_per_second": 26422.1
+      "partitioned": {
+        "execution_time_ms": 3.445,
+        "planning_time_ms": 0.13,
+        "shared_hit_blocks": 273,
+        "shared_read_blocks": 0,
+        "total_shared_blocks": 273,
+        "temp_read_blocks": 0,
+        "temp_written_blocks": 0,
+        "actual_rows": 1,
+        "subplans_removed": 0,
+        "scan_types": [
+          "Seq Scan(fct_orders_y2017m11)"
+        ],
+        "index_names": [],
+        "uses_index": false,
+        "scanned_relations": [
+          "fct_orders_y2017m11"
+        ],
+        "scanned_partitions": [
+          "fct_orders_y2017m11"
+        ],
+        "all_execution_times_ms": [
+          3.759,
+          3.444,
+          3.445
+        ]
       },
-      "speedup_x": 1.31
+      "comparison": {
+        "speedup_x": 5.15,
+        "buffer_reduction_blocks": 3375,
+        "buffer_reduction_pct": 92.52,
+        "scanned_partition_count": 1,
+        "total_partition_count": 25,
+        "pruned_partition_count": 24,
+        "expected_partition_count": 1
+      },
+      "passed": true,
+      "failures": []
     },
-    "scaled_synthetic_250k": {
-      "copy": {
-        "method": "copy",
-        "total_rows": 826651,
-        "inserted_by_table": {
-          "dim_customers": 250000,
-          "dim_products": 12500,
-          "dim_date": 1095,
-          "fact_orders": 306370,
-          "fact_payments": 256686
-        },
-        "elapsed_seconds": 24.786,
-        "rows_per_second": 33351.1
+    {
+      "query": "status_in_month_aggregation",
+      "table": "fct_orders",
+      "description": "Selective status ('canceled') aggregation in 2017-11",
+      "expect_pruning": true,
+      "expect_index": true,
+      "expected_partitions": [
+        "fct_orders_y2017m11"
+      ],
+      "baseline": {
+        "execution_time_ms": 14.928,
+        "planning_time_ms": 0.077,
+        "shared_hit_blocks": 3648,
+        "shared_read_blocks": 0,
+        "total_shared_blocks": 3648,
+        "temp_read_blocks": 0,
+        "temp_written_blocks": 0,
+        "actual_rows": 1,
+        "subplans_removed": 0,
+        "scan_types": [
+          "Seq Scan(fct_orders)"
+        ],
+        "index_names": [],
+        "uses_index": false,
+        "scanned_relations": [
+          "fct_orders"
+        ],
+        "scanned_partitions": [],
+        "all_execution_times_ms": [
+          14.928,
+          14.591,
+          15.422
+        ]
       },
-      "executemany": {
-        "method": "executemany",
-        "total_rows": 826651,
-        "inserted_by_table": {
-          "dim_customers": 250000,
-          "dim_products": 12500,
-          "dim_date": 1095,
-          "fact_orders": 306370,
-          "fact_payments": 256686
-        },
-        "elapsed_seconds": 32.382,
-        "rows_per_second": 25528.0
+      "partitioned": {
+        "execution_time_ms": 0.104,
+        "planning_time_ms": 0.125,
+        "shared_hit_blocks": 39,
+        "shared_read_blocks": 0,
+        "total_shared_blocks": 39,
+        "temp_read_blocks": 0,
+        "temp_written_blocks": 0,
+        "actual_rows": 1,
+        "subplans_removed": 0,
+        "scan_types": [
+          "Index Scan(fct_orders_y2017m11_order_status_order_purchase_date_idx)"
+        ],
+        "index_names": [
+          "fct_orders_y2017m11_order_status_order_purchase_date_idx"
+        ],
+        "uses_index": true,
+        "scanned_relations": [
+          "fct_orders_y2017m11"
+        ],
+        "scanned_partitions": [
+          "fct_orders_y2017m11"
+        ],
+        "all_execution_times_ms": [
+          0.107,
+          0.104,
+          0.098
+        ]
       },
-      "speedup_x": 1.31
+      "comparison": {
+        "speedup_x": 143.54,
+        "buffer_reduction_blocks": 3609,
+        "buffer_reduction_pct": 98.93,
+        "scanned_partition_count": 1,
+        "total_partition_count": 25,
+        "pruned_partition_count": 24,
+        "expected_partition_count": 1
+      },
+      "passed": true,
+      "failures": []
+    },
+    {
+      "query": "customer_history_lookup",
+      "table": "fct_orders",
+      "description": "Customer order history lookup joined to dim_customers",
+      "expect_pruning": false,
+      "expect_index": true,
+      "expected_partitions": null,
+      "baseline": {
+        "execution_time_ms": 26.072,
+        "planning_time_ms": 0.081,
+        "shared_hit_blocks": 5824,
+        "shared_read_blocks": 0,
+        "total_shared_blocks": 5824,
+        "temp_read_blocks": 0,
+        "temp_written_blocks": 0,
+        "actual_rows": 1,
+        "subplans_removed": 0,
+        "scan_types": [
+          "Seq Scan(dim_customers)",
+          "Seq Scan(fct_orders)"
+        ],
+        "index_names": [],
+        "uses_index": false,
+        "scanned_relations": [
+          "dim_customers",
+          "fct_orders"
+        ],
+        "scanned_partitions": [],
+        "all_execution_times_ms": [
+          25.493,
+          26.072,
+          29.019
+        ]
+      },
+      "partitioned": {
+        "execution_time_ms": 11.084,
+        "planning_time_ms": 1.125,
+        "shared_hit_blocks": 2224,
+        "shared_read_blocks": 0,
+        "total_shared_blocks": 2224,
+        "temp_read_blocks": 0,
+        "temp_written_blocks": 0,
+        "actual_rows": 1,
+        "subplans_removed": 0,
+        "scan_types": [
+          "Index Scan(fct_orders_y2016m09_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2016m10_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2016m12_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2017m01_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2017m02_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2017m03_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2017m04_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2017m05_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2017m06_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2017m07_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2017m08_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2017m09_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2017m10_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2017m11_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2017m12_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2018m01_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2018m02_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2018m03_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2018m04_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2018m05_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2018m06_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2018m07_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2018m08_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2018m09_customer_sk_order_purchase_date_idx)",
+          "Index Scan(fct_orders_y2018m10_customer_sk_order_purchase_date_idx)",
+          "Seq Scan(dim_customers)"
+        ],
+        "index_names": [
+          "fct_orders_y2016m09_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2016m10_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2016m12_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2017m01_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2017m02_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2017m03_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2017m04_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2017m05_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2017m06_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2017m07_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2017m08_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2017m09_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2017m10_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2017m11_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2017m12_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2018m01_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2018m02_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2018m03_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2018m04_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2018m05_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2018m06_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2018m07_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2018m08_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2018m09_customer_sk_order_purchase_date_idx",
+          "fct_orders_y2018m10_customer_sk_order_purchase_date_idx"
+        ],
+        "uses_index": true,
+        "scanned_relations": [
+          "dim_customers",
+          "fct_orders_y2016m09",
+          "fct_orders_y2016m10",
+          "fct_orders_y2016m12",
+          "fct_orders_y2017m01",
+          "fct_orders_y2017m02",
+          "fct_orders_y2017m03",
+          "fct_orders_y2017m04",
+          "fct_orders_y2017m05",
+          "fct_orders_y2017m06",
+          "fct_orders_y2017m07",
+          "fct_orders_y2017m08",
+          "fct_orders_y2017m09",
+          "fct_orders_y2017m10",
+          "fct_orders_y2017m11",
+          "fct_orders_y2017m12",
+          "fct_orders_y2018m01",
+          "fct_orders_y2018m02",
+          "fct_orders_y2018m03",
+          "fct_orders_y2018m04",
+          "fct_orders_y2018m05",
+          "fct_orders_y2018m06",
+          "fct_orders_y2018m07",
+          "fct_orders_y2018m08",
+          "fct_orders_y2018m09",
+          "fct_orders_y2018m10"
+        ],
+        "scanned_partitions": [
+          "fct_orders_y2016m09",
+          "fct_orders_y2016m10",
+          "fct_orders_y2016m12",
+          "fct_orders_y2017m01",
+          "fct_orders_y2017m02",
+          "fct_orders_y2017m03",
+          "fct_orders_y2017m04",
+          "fct_orders_y2017m05",
+          "fct_orders_y2017m06",
+          "fct_orders_y2017m07",
+          "fct_orders_y2017m08",
+          "fct_orders_y2017m09",
+          "fct_orders_y2017m10",
+          "fct_orders_y2017m11",
+          "fct_orders_y2017m12",
+          "fct_orders_y2018m01",
+          "fct_orders_y2018m02",
+          "fct_orders_y2018m03",
+          "fct_orders_y2018m04",
+          "fct_orders_y2018m05",
+          "fct_orders_y2018m06",
+          "fct_orders_y2018m07",
+          "fct_orders_y2018m08",
+          "fct_orders_y2018m09",
+          "fct_orders_y2018m10"
+        ],
+        "all_execution_times_ms": [
+          11.084,
+          11.0,
+          11.18
+        ]
+      },
+      "comparison": {
+        "speedup_x": 2.35,
+        "buffer_reduction_blocks": 3600,
+        "buffer_reduction_pct": 61.81,
+        "scanned_partition_count": 25,
+        "total_partition_count": 25,
+        "pruned_partition_count": 0,
+        "expected_partition_count": null
+      },
+      "passed": true,
+      "failures": []
+    },
+    {
+      "query": "seller_in_month_lookup",
+      "table": "fct_order_items",
+      "description": "Seller point-in-time join in 2017-11",
+      "expect_pruning": true,
+      "expect_index": true,
+      "expected_partitions": [
+        "fct_order_items_y2017m11"
+      ],
+      "baseline": {
+        "execution_time_ms": 36.226,
+        "planning_time_ms": 0.124,
+        "shared_hit_blocks": 3700,
+        "shared_read_blocks": 0,
+        "total_shared_blocks": 3700,
+        "temp_read_blocks": 0,
+        "temp_written_blocks": 0,
+        "actual_rows": 1,
+        "subplans_removed": 0,
+        "scan_types": [
+          "Seq Scan(dim_sellers)",
+          "Seq Scan(fct_order_items)"
+        ],
+        "index_names": [],
+        "uses_index": false,
+        "scanned_relations": [
+          "dim_sellers",
+          "fct_order_items"
+        ],
+        "scanned_partitions": [],
+        "all_execution_times_ms": [
+          36.226,
+          37.62,
+          35.71
+        ]
+      },
+      "partitioned": {
+        "execution_time_ms": 0.455,
+        "planning_time_ms": 0.159,
+        "shared_hit_blocks": 55,
+        "shared_read_blocks": 0,
+        "total_shared_blocks": 55,
+        "temp_read_blocks": 0,
+        "temp_written_blocks": 0,
+        "actual_rows": 1,
+        "subplans_removed": 0,
+        "scan_types": [
+          "Bitmap Heap Scan(fct_order_items_y2017m11)",
+          "Bitmap Index Scan(fct_order_items_y2017m11_seller_sk_order_purchase_date_idx)",
+          "Seq Scan(dim_sellers)"
+        ],
+        "index_names": [
+          "fct_order_items_y2017m11_seller_sk_order_purchase_date_idx"
+        ],
+        "uses_index": true,
+        "scanned_relations": [
+          "dim_sellers",
+          "fct_order_items_y2017m11"
+        ],
+        "scanned_partitions": [
+          "fct_order_items_y2017m11"
+        ],
+        "all_execution_times_ms": [
+          0.416,
+          0.455,
+          0.537
+        ]
+      },
+      "comparison": {
+        "speedup_x": 79.62,
+        "buffer_reduction_blocks": 3645,
+        "buffer_reduction_pct": 98.51,
+        "scanned_partition_count": 1,
+        "total_partition_count": 24,
+        "pruned_partition_count": 23,
+        "expected_partition_count": 1
+      },
+      "passed": true,
+      "failures": []
+    },
+    {
+      "query": "submonth_items_window",
+      "table": "fct_order_items",
+      "description": "7-day item revenue window (2017-11-01 to 2017-11-08)",
+      "expect_pruning": true,
+      "expect_index": false,
+      "expected_partitions": [
+        "fct_order_items_y2017m11"
+      ],
+      "baseline": {
+        "execution_time_ms": 16.657,
+        "planning_time_ms": 0.076,
+        "shared_hit_blocks": 3648,
+        "shared_read_blocks": 0,
+        "total_shared_blocks": 3648,
+        "temp_read_blocks": 0,
+        "temp_written_blocks": 0,
+        "actual_rows": 1,
+        "subplans_removed": 0,
+        "scan_types": [
+          "Seq Scan(fct_order_items)"
+        ],
+        "index_names": [],
+        "uses_index": false,
+        "scanned_relations": [
+          "fct_order_items"
+        ],
+        "scanned_partitions": [],
+        "all_execution_times_ms": [
+          16.657,
+          16.315,
+          17.681
+        ]
+      },
+      "partitioned": {
+        "execution_time_ms": 2.729,
+        "planning_time_ms": 0.124,
+        "shared_hit_blocks": 280,
+        "shared_read_blocks": 0,
+        "total_shared_blocks": 280,
+        "temp_read_blocks": 0,
+        "temp_written_blocks": 0,
+        "actual_rows": 1,
+        "subplans_removed": 0,
+        "scan_types": [
+          "Seq Scan(fct_order_items_y2017m11)"
+        ],
+        "index_names": [],
+        "uses_index": false,
+        "scanned_relations": [
+          "fct_order_items_y2017m11"
+        ],
+        "scanned_partitions": [
+          "fct_order_items_y2017m11"
+        ],
+        "all_execution_times_ms": [
+          2.918,
+          2.729,
+          2.574
+        ]
+      },
+      "comparison": {
+        "speedup_x": 6.1,
+        "buffer_reduction_blocks": 3368,
+        "buffer_reduction_pct": 92.32,
+        "scanned_partition_count": 1,
+        "total_partition_count": 24,
+        "pruned_partition_count": 23,
+        "expected_partition_count": 1
+      },
+      "passed": true,
+      "failures": []
     }
-  },
-  "explain_analyze_250k": [
-    {
-      "query": "monthly_window_category_revenue",
-      "target_index": "Composite index (date_key, product_key) on fact_orders",
-      "before_ms": 18.316,
-      "after_ms": 12.228,
-      "speedup_x": 1.5,
-      "before_scans": [
-        "Seq Scan"
-      ],
-      "after_scans": [
-        "Bitmap Heap Scan",
-        "Bitmap Index Scan(idx_fact_orders_date_product)",
-        "Seq Scan"
-      ]
-    },
-    {
-      "query": "voucher_payments_by_state",
-      "target_index": "Secondary index (payment_type) on fact_payments",
-      "before_ms": 29.862,
-      "after_ms": 33.758,
-      "speedup_x": 0.88,
-      "before_scans": [
-        "Seq Scan"
-      ],
-      "after_scans": [
-        "Bitmap Heap Scan",
-        "Bitmap Index Scan(idx_fact_payments_type)",
-        "Seq Scan"
-      ]
-    },
-    {
-      "query": "monthly_payments_range",
-      "target_index": "Secondary index (date_key) on fact_payments",
-      "before_ms": 10.342,
-      "after_ms": 4.609,
-      "speedup_x": 2.24,
-      "before_scans": [
-        "Seq Scan"
-      ],
-      "after_scans": [
-        "Bitmap Heap Scan",
-        "Bitmap Index Scan(idx_fact_payments_date)"
-      ]
-    },
-    {
-      "query": "late_delivery_sla_filter",
-      "target_index": "Partial index (is_late_delivery) on fact_orders",
-      "before_ms": 28.743,
-      "after_ms": 30.627,
-      "speedup_x": 0.94,
-      "before_scans": [
-        "Seq Scan"
-      ],
-      "after_scans": [
-        "Seq Scan"
-      ]
-    },
-    {
-      "query": "repeat_customer_history_lookup",
-      "target_index": "Indexes (customer_unique_id) + (customer_key)",
-      "before_ms": 24.081,
-      "after_ms": 0.045,
-      "speedup_x": 535.13,
-      "before_scans": [
-        "Seq Scan"
-      ],
-      "after_scans": [
-        "Bitmap Heap Scan",
-        "Bitmap Index Scan(idx_dim_customers_unique_id)",
-        "Index Scan(idx_fact_orders_customer)"
-      ]
-    },
-    {
-      "query": "seller_performance_lookup",
-      "target_index": "Secondary index (seller_id) on fact_orders",
-      "before_ms": 14.626,
-      "after_ms": 0.624,
-      "speedup_x": 23.44,
-      "before_scans": [
-        "Seq Scan"
-      ],
-      "after_scans": [
-        "Bitmap Heap Scan",
-        "Bitmap Index Scan(idx_fact_orders_seller)"
-      ]
-    }
-  ],
-  "real_olist_analytics": {
-    "kpis": {
-      "delivered_orders": 96478,
-      "order_items": 110197,
-      "payments": 100756,
-      "customers": 99441,
-      "products": 32951,
-      "dates": 612,
-      "item_revenue_brl": 13221498.11,
-      "freight_revenue_brl": 2198275.64,
-      "gross_revenue_brl": 15419773.75,
-      "average_order_value_brl": 137.04,
-      "avg_delivery_days": 12.47,
-      "late_delivery_rate_pct": 8.11
-    },
-    "monthly": [
-      {
-        "month": "2016-09-01",
-        "orders": 1,
-        "items_sold": 3,
-        "item_revenue": 134.97,
-        "freight_revenue": 8.49,
-        "avg_delivery_days": 54.81,
-        "late_delivery_rate_pct": 100.0
-      },
-      {
-        "month": "2016-10-01",
-        "orders": 265,
-        "items_sold": 313,
-        "item_revenue": 40325.11,
-        "freight_revenue": 6165.55,
-        "avg_delivery_days": 19.58,
-        "late_delivery_rate_pct": 0.96
-      },
-      {
-        "month": "2016-12-01",
-        "orders": 1,
-        "items_sold": 1,
-        "item_revenue": 10.9,
-        "freight_revenue": 8.72,
-        "avg_delivery_days": 4.69,
-        "late_delivery_rate_pct": 0.0
-      },
-      {
-        "month": "2017-01-01",
-        "orders": 750,
-        "items_sold": 913,
-        "item_revenue": 111798.36,
-        "freight_revenue": 15684.01,
-        "avg_delivery_days": 12.64,
-        "late_delivery_rate_pct": 2.85
-      },
-      {
-        "month": "2017-02-01",
-        "orders": 1653,
-        "items_sold": 1858,
-        "item_revenue": 234223.4,
-        "freight_revenue": 37015.92,
-        "avg_delivery_days": 13.17,
-        "late_delivery_rate_pct": 3.34
-      },
-      {
-        "month": "2017-03-01",
-        "orders": 2546,
-        "items_sold": 2897,
-        "item_revenue": 359198.85,
-        "freight_revenue": 55132.1,
-        "avg_delivery_days": 12.98,
-        "late_delivery_rate_pct": 5.63
-      },
-      {
-        "month": "2017-04-01",
-        "orders": 2303,
-        "items_sold": 2569,
-        "item_revenue": 340669.68,
-        "freight_revenue": 50142.72,
-        "avg_delivery_days": 14.84,
-        "late_delivery_rate_pct": 7.51
-      },
-      {
-        "month": "2017-05-01",
-        "orders": 3546,
-        "items_sold": 4004,
-        "item_revenue": 489338.25,
-        "freight_revenue": 77513.15,
-        "avg_delivery_days": 11.45,
-        "late_delivery_rate_pct": 3.77
-      },
-      {
-        "month": "2017-06-01",
-        "orders": 3135,
-        "items_sold": 3489,
-        "item_revenue": 421923.37,
-        "freight_revenue": 68127.0,
-        "avg_delivery_days": 11.98,
-        "late_delivery_rate_pct": 3.75
-      },
-      {
-        "month": "2017-07-01",
-        "orders": 3872,
-        "items_sold": 4416,
-        "item_revenue": 481604.52,
-        "freight_revenue": 84694.56,
-        "avg_delivery_days": 11.44,
-        "late_delivery_rate_pct": 3.62
-      },
-      {
-        "month": "2017-08-01",
-        "orders": 4193,
-        "items_sold": 4797,
-        "item_revenue": 554699.7,
-        "freight_revenue": 91132.66,
-        "avg_delivery_days": 10.92,
-        "late_delivery_rate_pct": 3.15
-      },
-      {
-        "month": "2017-09-01",
-        "orders": 4150,
-        "items_sold": 4737,
-        "item_revenue": 607399.67,
-        "freight_revenue": 93677.82,
-        "avg_delivery_days": 11.85,
-        "late_delivery_rate_pct": 5.13
-      },
-      {
-        "month": "2017-10-01",
-        "orders": 4478,
-        "items_sold": 5214,
-        "item_revenue": 648247.65,
-        "freight_revenue": 102869.36,
-        "avg_delivery_days": 11.7,
-        "late_delivery_rate_pct": 5.06
-      },
-      {
-        "month": "2017-11-01",
-        "orders": 7289,
-        "items_sold": 8475,
-        "item_revenue": 987765.37,
-        "freight_revenue": 165598.83,
-        "avg_delivery_days": 15.04,
-        "late_delivery_rate_pct": 13.83
-      },
-      {
-        "month": "2017-12-01",
-        "orders": 5513,
-        "items_sold": 6187,
-        "item_revenue": 726033.19,
-        "freight_revenue": 117045.1,
-        "avg_delivery_days": 15.24,
-        "late_delivery_rate_pct": 8.18
-      },
-      {
-        "month": "2018-01-01",
-        "orders": 7069,
-        "items_sold": 8037,
-        "item_revenue": 924645.0,
-        "freight_revenue": 153242.46,
-        "avg_delivery_days": 14.1,
-        "late_delivery_rate_pct": 6.54
-      },
-      {
-        "month": "2018-02-01",
-        "orders": 6555,
-        "items_sold": 7518,
-        "item_revenue": 826437.13,
-        "freight_revenue": 139731.28,
-        "avg_delivery_days": 16.91,
-        "late_delivery_rate_pct": 15.74
-      },
-      {
-        "month": "2018-03-01",
-        "orders": 7003,
-        "items_sold": 8017,
-        "item_revenue": 953356.25,
-        "freight_revenue": 167241.99,
-        "avg_delivery_days": 16.04,
-        "late_delivery_rate_pct": 20.47
-      },
-      {
-        "month": "2018-04-01",
-        "orders": 6798,
-        "items_sold": 7827,
-        "item_revenue": 973534.09,
-        "freight_revenue": 159344.84,
-        "avg_delivery_days": 11.33,
-        "late_delivery_rate_pct": 4.79
-      },
-      {
-        "month": "2018-05-01",
-        "orders": 6749,
-        "items_sold": 7810,
-        "item_revenue": 977544.69,
-        "freight_revenue": 151229.83,
-        "avg_delivery_days": 11.32,
-        "late_delivery_rate_pct": 7.99
-      },
-      {
-        "month": "2018-06-01",
-        "orders": 6099,
-        "items_sold": 7010,
-        "item_revenue": 856077.86,
-        "freight_revenue": 155900.43,
-        "avg_delivery_days": 9.12,
-        "late_delivery_rate_pct": 1.34
-      },
-      {
-        "month": "2018-07-01",
-        "orders": 6159,
-        "items_sold": 6963,
-        "item_revenue": 867953.46,
-        "freight_revenue": 159853.82,
-        "avg_delivery_days": 8.89,
-        "late_delivery_rate_pct": 4.37
-      },
-      {
-        "month": "2018-08-01",
-        "orders": 6351,
-        "items_sold": 7142,
-        "item_revenue": 838576.64,
-        "freight_revenue": 146915.0,
-        "avg_delivery_days": 7.7,
-        "late_delivery_rate_pct": 10.35
-      }
-    ],
-    "top_categories": [
-      {
-        "category": "health_beauty",
-        "orders": 8647,
-        "item_revenue": 1233131.72
-      },
-      {
-        "category": "watches_gifts",
-        "orders": 5495,
-        "item_revenue": 1166176.98
-      },
-      {
-        "category": "bed_bath_table",
-        "orders": 9272,
-        "item_revenue": 1023434.76
-      },
-      {
-        "category": "sports_leisure",
-        "orders": 7530,
-        "item_revenue": 954852.55
-      },
-      {
-        "category": "computers_accessories",
-        "orders": 6530,
-        "item_revenue": 888724.61
-      },
-      {
-        "category": "furniture_decor",
-        "orders": 6307,
-        "item_revenue": 711927.69
-      },
-      {
-        "category": "housewares",
-        "orders": 5743,
-        "item_revenue": 615628.69
-      },
-      {
-        "category": "cool_stuff",
-        "orders": 3559,
-        "item_revenue": 610204.1
-      },
-      {
-        "category": "auto",
-        "orders": 3810,
-        "item_revenue": 578966.65
-      },
-      {
-        "category": "toys",
-        "orders": 3804,
-        "item_revenue": 471286.48
-      }
-    ],
-    "state_sla": [
-      {
-        "state": "MA",
-        "total_orders": 717,
-        "late_orders": 141,
-        "late_delivery_rate_pct": 19.67,
-        "avg_delivery_days": 21.57
-      },
-      {
-        "state": "CE",
-        "total_orders": 1279,
-        "late_orders": 196,
-        "late_delivery_rate_pct": 15.32,
-        "avg_delivery_days": 21.27
-      },
-      {
-        "state": "BA",
-        "total_orders": 3256,
-        "late_orders": 457,
-        "late_delivery_rate_pct": 14.04,
-        "avg_delivery_days": 19.34
-      },
-      {
-        "state": "RJ",
-        "total_orders": 12350,
-        "late_orders": 1664,
-        "late_delivery_rate_pct": 13.47,
-        "avg_delivery_days": 15.31
-      },
-      {
-        "state": "PA",
-        "total_orders": 946,
-        "late_orders": 117,
-        "late_delivery_rate_pct": 12.37,
-        "avg_delivery_days": 23.77
-      },
-      {
-        "state": "ES",
-        "total_orders": 1995,
-        "late_orders": 244,
-        "late_delivery_rate_pct": 12.23,
-        "avg_delivery_days": 15.79
-      },
-      {
-        "state": "MS",
-        "total_orders": 701,
-        "late_orders": 81,
-        "late_delivery_rate_pct": 11.55,
-        "avg_delivery_days": 15.62
-      },
-      {
-        "state": "PB",
-        "total_orders": 517,
-        "late_orders": 57,
-        "late_delivery_rate_pct": 11.03,
-        "avg_delivery_days": 20.43
-      },
-      {
-        "state": "PE",
-        "total_orders": 1593,
-        "late_orders": 172,
-        "late_delivery_rate_pct": 10.8,
-        "avg_delivery_days": 18.45
-      },
-      {
-        "state": "SC",
-        "total_orders": 3546,
-        "late_orders": 346,
-        "late_delivery_rate_pct": 9.76,
-        "avg_delivery_days": 14.95
-      },
-      {
-        "state": "GO",
-        "total_orders": 1957,
-        "late_orders": 160,
-        "late_delivery_rate_pct": 8.18,
-        "avg_delivery_days": 15.61
-      },
-      {
-        "state": "RS",
-        "total_orders": 5345,
-        "late_orders": 382,
-        "late_delivery_rate_pct": 7.15,
-        "avg_delivery_days": 15.3
-      },
-      {
-        "state": "DF",
-        "total_orders": 2080,
-        "late_orders": 147,
-        "late_delivery_rate_pct": 7.07,
-        "avg_delivery_days": 12.97
-      },
-      {
-        "state": "MT",
-        "total_orders": 886,
-        "late_orders": 60,
-        "late_delivery_rate_pct": 6.77,
-        "avg_delivery_days": 18.06
-      },
-      {
-        "state": "SP",
-        "total_orders": 40501,
-        "late_orders": 2387,
-        "late_delivery_rate_pct": 5.89,
-        "avg_delivery_days": 8.76
-      },
-      {
-        "state": "MG",
-        "total_orders": 11354,
-        "late_orders": 637,
-        "late_delivery_rate_pct": 5.61,
-        "avg_delivery_days": 12.01
-      },
-      {
-        "state": "PR",
-        "total_orders": 4923,
-        "late_orders": 246,
-        "late_delivery_rate_pct": 5.0,
-        "avg_delivery_days": 11.99
-      }
-    ],
-    "payments": [
-      {
-        "payment_type": "credit_card",
-        "transactions": 74586,
-        "total_payment_amount": 12101094.88,
-        "avg_installments": 3.5
-      },
-      {
-        "payment_type": "boleto",
-        "transactions": 19191,
-        "total_payment_amount": 2769932.58,
-        "avg_installments": 1.0
-      },
-      {
-        "payment_type": "voucher",
-        "transactions": 5493,
-        "total_payment_amount": 343013.19,
-        "avg_installments": 1.0
-      },
-      {
-        "payment_type": "debit_card",
-        "transactions": 1486,
-        "total_payment_amount": 208421.12,
-        "avg_installments": 1.0
-      }
-    ],
-    "repeat_category_purchasers_top15_count": 15,
-    "repeat_category_purchasers_sample": [
-      {
-        "customer_unique_id": "8d50f5eadf50201ccdcedfb9e2ac8455",
-        "category": "sports_leisure",
-        "times_purchased": 10
-      },
-      {
-        "customer_unique_id": "6469f99c1f9dfae7733b25662e7f1782",
-        "category": "bed_bath_table",
-        "times_purchased": 7
-      },
-      {
-        "customer_unique_id": "08e5b38d7948d37fbb2a59fc5e175ab1",
-        "category": "watches_gifts",
-        "times_purchased": 4
-      },
-      {
-        "customer_unique_id": "25a560b9a6006157838aab1bdbd68624",
-        "category": "bed_bath_table",
-        "times_purchased": 4
-      },
-      {
-        "customer_unique_id": "394ac4de8f3acb14253c177f0e15bc58",
-        "category": "health_beauty",
-        "times_purchased": 4
-      }
-    ],
-    "category_affinity_top10": [
-      {
-        "category_a": "bed_bath_table",
-        "category_b": "furniture_decor",
-        "co_purchase_count": 70
-      },
-      {
-        "category_a": "bed_bath_table",
-        "category_b": "home_confort",
-        "co_purchase_count": 43
-      },
-      {
-        "category_a": "furniture_decor",
-        "category_b": "housewares",
-        "co_purchase_count": 24
-      },
-      {
-        "category_a": "baby",
-        "category_b": "cool_stuff",
-        "co_purchase_count": 20
-      },
-      {
-        "category_a": "bed_bath_table",
-        "category_b": "housewares",
-        "co_purchase_count": 20
-      },
-      {
-        "category_a": "baby",
-        "category_b": "toys",
-        "co_purchase_count": 19
-      },
-      {
-        "category_a": "baby",
-        "category_b": "bed_bath_table",
-        "co_purchase_count": 17
-      },
-      {
-        "category_a": "furniture_decor",
-        "category_b": "garden_tools",
-        "co_purchase_count": 16
-      },
-      {
-        "category_a": "Unknown",
-        "category_b": "housewares",
-        "co_purchase_count": 14
-      },
-      {
-        "category_a": "health_beauty",
-        "category_b": "sports_leisure",
-        "co_purchase_count": 14
-      }
-    ]
-  }
+  ]
 }

@@ -1,0 +1,14 @@
+ecommerce_warehouse:
+  target: "{{ env_var('DBT_TARGET', 'dev') }}"
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('DB_HOST', 'localhost') }}"
+      port: "{{ env_var('DB_PORT', '5432') | int }}"
+      user: "{{ env_var('DB_USER', 'pipeline_user') }}"
+      password: "{{ env_var('DB_PASSWORD', '') }}"
+      dbname: "{{ env_var('DB_NAME', 'ecommerce_warehouse') }}"
+      schema: marts
+      threads: "{{ env_var('DBT_THREADS', '4') | int }}"
+      connect_timeout: 10
+      keepalives_idle: 0

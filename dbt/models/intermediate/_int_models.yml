@@ -1,0 +1,66 @@
+version: 2
+
+models:
+  - name: int_customers_current
+    description: "Latest customer attributes with deterministic attribute_effective_at for idempotent SCD2 snapshots."
+    columns:
+      - name: customer_id
+        data_tests: [not_null, unique]
+      - name: customer_unique_id
+        data_tests: [not_null]
+      - name: customer_city
+        data_tests: [not_null]
+      - name: customer_state
+        data_tests: [not_null]
+      - name: effective_batch_date
+        data_tests: [not_null]
+      - name: attribute_effective_at
+        data_tests: [not_null]
+
+  - name: int_sellers_current
+    description: "Latest seller attributes with deterministic attribute_effective_at for idempotent SCD2 snapshots."
+    columns:
+      - name: seller_id
+        data_tests: [not_null, unique]
+      - name: seller_city
+        data_tests: [not_null]
+      - name: seller_state
+        data_tests: [not_null]
+      - name: effective_batch_date
+        data_tests: [not_null]
+      - name: attribute_effective_at
+        data_tests: [not_null]
+
+  - name: int_orders_enriched
+    description: "Latest order lifecycle state resolved by batch_date DESC with item/payment totals and SLA metrics."
+    columns:
+      - name: order_id
+        data_tests: [not_null, unique]
+      - name: customer_id
+        data_tests: [not_null]
+      - name: order_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - created
+                  - approved
+                  - invoiced
+                  - processing
+                  - shipped
+                  - delivered
+                  - canceled
+                  - unavailable
+      - name: order_purchase_date
+        data_tests: [not_null]
+      - name: first_batch_date
+        data_tests: [not_null]
+      - name: last_batch_date
+        data_tests: [not_null]
+      - name: gross_order_value
+        data_tests: [not_null]
+      - name: total_payment_value
+        data_tests: [not_null]
+      - name: payment_variance
+        data_tests: [not_null]

@@ -1,175 +1,170 @@
-# E-Commerce Data Pipeline & PostgreSQL 16 Star-Schema Warehouse
+# E-Commerce Data Pipeline & PostgreSQL 16 Warehouse
 
 [![CI](https://github.com/abosameh522/ecommerce-data-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/abosameh522/ecommerce-data-pipeline/actions/workflows/ci.yml)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
-[![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-336791.svg)](https://www.postgresql.org/)
+[![E2E Backfill Verification](https://github.com/abosameh522/ecommerce-data-pipeline/actions/workflows/e2e-backfill.yml/badge.svg)](https://github.com/abosameh522/ecommerce-data-pipeline/actions/workflows/e2e-backfill.yml)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
+[![PostgreSQL 16.16](https://img.shields.io/badge/PostgreSQL-16.16-336791.svg)](https://www.postgresql.org/)
+[![Airflow 2.10.5](https://img.shields.io/badge/Airflow-2.10.5-017CEE.svg)](https://airflow.apache.org/)
+[![dbt 1.10](https://img.shields.io/badge/dbt-1.10-FF694B.svg)](https://www.getdbt.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-A production-grade batch ETL pipeline and dimensional data warehouse for the **Olist Brazilian E-Commerce** dataset (plus a 250k-order scaled synthetic generator). Built with **Python 3.12**, **PostgreSQL 16**, **native `COPY` + `TEMP` staging upserts**, **single-pass data validation**, **Parquet quarantine sinks**, and **Delivery SLA & merchandising analytics**.
-
-![Architecture Overview](docs/images/architecture.png)
+Date-partitioned batch ELT pipeline and Kimball dimensional data warehouse for the 7-table **Olist Brazilian E-Commerce** dataset (`bulutttt/olist-raw-data`). Built on **PostgreSQL 16.16**, **Apache Airflow 2.10.5 (`LocalExecutor`)**, **dbt-postgres 1.10**, and **Python 3.12** (`psycopg` 3 `COPY` loader, exact `Decimal` contracts, partitioned Parquet quarantine, SCD Type 2 snapshots, and declarative monthly range partitioning).
 
 ---
 
-## Key Engineering Capabilities
-
-- **High-Throughput PostgreSQL `COPY` Loader (`src/ecommerce_pipeline/load.py`):** Streams DataFrames in 50k-row CSV chunks via `COPY ... FROM STDIN` into `TEMP ... ON COMMIT DROP` staging tables, followed by set-based `INSERT ... ON CONFLICT DO UPDATE` (SCD Type 1 on dimensions, idempotent upsert on facts) with `load_batch_id` and `loaded_at` lineage columns. Retains `--load-method executemany` for apples-to-apples benchmarking.
-- **Single-Pass Validation & Quarantine Sink (`transform.py`, `validate.py`, `quality_monitor.py`):** Runs 21 schema, referential-integrity, range, and arithmetic rules **once** to produce a `ValidationReport` persisted directly to `quality_checks`. Rejected/dirty rows are exported to `data/quarantine/rejected_rows.parquet` with explicit `source_table` and `rejection_reason` columns.
-- **Delivery SLA & Logistics Modeling (`sql/create_tables.sql`, `sql/views.sql`):** Preserves `freight_value`, `seller_id`, `payment_installments`, and delivery timestamps (`order_purchase_timestamp`, `order_delivered_customer_date`, `order_estimated_delivery_date`), deriving `delivery_days` and `is_late_delivery` across 5 analytical views.
-- **Dual Data Acquisition (`scripts/fetch_data.py`):** Downloads the **real Olist dataset** directly from HuggingFace (`bulutttt/olist-raw-data`, zero credentials required) or generates a **250,000+ order synthetic dataset** with ~20% multi-item baskets, ~8% split payments, repeat `customer_unique_id`s, delivery SLA variance, and optional `--dirty-rate` fault injection.
-
----
-
-## Star Schema & Indexing Model
+## Architecture Overview
 
 ```mermaid
-erDiagram
-    dim_customers ||--o{ fact_orders : "customer_key"
-    dim_products  ||--o{ fact_orders : "product_key"
-    dim_date      ||--o{ fact_orders : "date_key"
-    dim_customers ||--o{ fact_payments : "customer_key"
-    dim_date      ||--o{ fact_payments : "date_key"
+flowchart LR
+    Landing["Daily Landing Partition<br/>data/landing/ds=YYYY-MM-DD/<br/>(7 Olist CSVs)"]
+    Ingest["ecommerce-ingest<br/>Decimal, Lifecycle, Cross-Batch FK,<br/>Payment Reconciliation"]
+    Quarantine["Parquet Quarantine<br/>data/quarantine/batch_date=ds/<br/>rejected_rows.parquet"]
+    Audit["audit.dq_audit_log<br/>Upserted by (batch_date, check, table)"]
+    Raw["raw.* (PG 16.16)<br/>COPY + TEMP Staging<br/>PK includes batch_date"]
+    StgInt["dbt staging.* & intermediate.*<br/>Latest Lifecycle + LAG Effective Dates"]
+    Snaps["dbt snapshots.* (SCD2)<br/>snap_customers, snap_sellers"]
+    Marts["dbt marts.* (Kimball Star)<br/>Dims + Monthly RANGE Partitioned Facts<br/>+ Reporting Marts"]
+    Health["dbt test (203 checks) +<br/>verify_partition_health"]
 
-    dim_customers {
-        bigint customer_key PK
-        text customer_id UK
-        text customer_unique_id "IDX"
-        text city
-        char state "IDX"
-        text load_batch_id
-        timestamptz loaded_at
-    }
-    dim_products {
-        bigint product_key PK
-        text product_id UK
-        text category "IDX"
-        text load_batch_id
-        timestamptz loaded_at
-    }
-    dim_date {
-        int date_key PK
-        date full_date UK
-        int year
-        int month
-        int day
-    }
-    fact_orders {
-        text order_id PK
-        int order_item_id PK
-        bigint customer_key FK
-        bigint product_key FK
-        int date_key FK
-        text seller_id "IDX"
-        numeric unit_price
-        numeric freight_value
-        numeric total_amount
-        numeric delivery_days
-        boolean is_late_delivery "Partial IDX"
-        text load_batch_id
-    }
-    fact_payments {
-        text order_id PK
-        int payment_sequential PK
-        bigint customer_key FK
-        int date_key FK
-        text payment_type "IDX"
-        int payment_installments
-        numeric payment_amount
-        text load_batch_id
-    }
+    Landing --> Ingest
+    Ingest -->|Rejected Rows| Quarantine
+    Ingest -->|DQ Metrics| Audit
+    Ingest -->|Clean Partition| Raw
+    Raw --> StgInt
+    StgInt --> Snaps
+    StgInt --> Marts
+    Snaps --> Marts
+    Marts --> Health
+    Health -->|Partition & Variance Audit| Audit
 ```
 
----
+### Core Capabilities
 
-## Real PostgreSQL 16.16 Performance Benchmarks
-
-All numbers below were measured live against Docker `postgres:16-alpine` (PostgreSQL 16.16) and committed in [`reports/benchmark_results.json`](reports/benchmark_results.json).
-
-![PostgreSQL 16 Benchmarks](docs/images/copy_vs_executemany_benchmark.png)
-
-### 1. Bulk Load Throughput (`COPY` + Staging Upsert vs `executemany`)
-
-| Dataset | Warehouse Rows Loaded | `COPY` Staging Upsert | `executemany` (psycopg3) | Throughput (`COPY`) | Speedup |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| **Real Olist** (`bulutttt/olist-raw-data`) | 343,957 | **9.97s** | 13.02s | **34,491 rows/s** | **1.31x** |
-| **Scaled Synthetic** (`250,000` orders) | 826,651 | **24.79s** | 32.38s | **33,351 rows/s** | **1.31x** |
-
-*Note: `psycopg` 3's `executemany` uses implicit pipeline batching, making it a strong baseline. `COPY` into `TEMP` staging tables + set-based `ON CONFLICT DO UPDATE` still sustains ~33–34.5k rows/sec end-to-end across all 5 star-schema tables with full transactional atomicity and lineage stamping.*
-
-### 2. Query Optimization: `EXPLAIN (ANALYZE, BUFFERS)` on 250k-Order Warehouse (826,651 rows)
-
-Median of 3 runs after `ANALYZE`, comparing primary-key-only tables vs composite & secondary indexes:
-
-| Analytical Query | Target Index | Before (ms) | After (ms) | Speedup | Plan Change |
-| --- | --- | ---: | ---: | ---: | --- |
-| `repeat_customer_history_lookup` | `idx_dim_customers_unique_id` + `idx_fact_orders_customer` | 24.08 | **0.045** | **535.1x** | Seq Scan → Bitmap + Index Scan |
-| `seller_performance_lookup` | `idx_fact_orders_seller` | 14.63 | **0.624** | **23.4x** | Seq Scan → Bitmap Index Scan |
-| `monthly_payments_range` | `idx_fact_payments_date` | 10.34 | **4.609** | **2.24x** | Seq Scan → Bitmap Index Scan |
-| `monthly_window_category_revenue` | `idx_fact_orders_date_product` (composite) | 18.32 | **12.228** | **1.50x** | Seq Scan → Bitmap Index Scan |
-| `late_delivery_sla_filter` (~8% rows) | `idx_fact_orders_late` (partial) | 28.74 | 30.63 | 0.94x | Planner keeps Seq Scan at ~8% selectivity |
-| `voucher_payments_by_state` (~12% rows) | `idx_fact_payments_type` | 29.86 | 33.76 | 0.88x | Bitmap Heap Scan overhead on 12% scatter |
+- **Idempotent Date-Partitioned `COPY` Ingestion (`src/ecommerce_pipeline/`):** Validates all 7 source CSVs (`customers`, `sellers`, `products`, `category_translations`, `orders`, `order_items`, `order_payments`) in a single pass, isolates malformed/orphan/mismatched records into `data/quarantine/batch_date=YYYY-MM-DD/rejected_rows.parquet`, atomically replaces only the active `batch_date` in `raw.*` via `DELETE + COPY FROM STDIN` (`TEMP ... ON COMMIT DROP`), and upserts metrics into `audit.dq_audit_log`.
+- **Exact Monetary Arithmetic (`contracts.py`, `dbt/tests/assert_numeric_monetary_precision.sql`):** Parses currency strings directly into `decimal.Decimal` quantized to `0.01` (`ROUND_HALF_UP`), loads into `NUMERIC(18, 2)` columns, and verifies via `information_schema.columns` that zero `real` or `double precision` monetary columns exist in the warehouse.
+- **Kimball Star Schema & Deterministic SCD Type 2 (`dbt/`):** Tracks full order lifecycles across all 8 statuses without dropping non-delivered orders, derives deterministic `attribute_effective_at` timestamps via `LAG(...) IS DISTINCT FROM (...)` so `dbt snapshot` (`strategy='timestamp'`) stays idempotent during historical backfills, and joins facts point-in-time on `first_batch_date`.
+- **Declarative Monthly Partitioning (`dbt/macros/materializations/partitioned_incremental.sql`):** Custom dbt materialization paired with an `is_incremental()` override inspecting `pg_class.relkind = 'p'` to build monthly `RANGE (order_purchase_date)` partitions, propagate `BRIN (pages_per_range = 32)` + composite B-tree indexes across all child partitions, and execute atomic incremental `DELETE + INSERT` merges.
+- **Pinned, Resource-Bounded Airflow Runtime (`docker/Dockerfile.airflow`, `docker-compose.yml`):** Bakes `ecommerce_pipeline` into `apache/airflow:slim-2.10.5-python3.12` and isolates `dbt-core==1.10.23` + `dbt-postgres==1.10.2` in `/opt/dbt-venv` with zero runtime `pip install` calls. Explicit `mem_limit` caps keep the full stack at 4.5 GiB (3.5 GiB headless; 571.5 MiB measured RSS after loading full Olist).
 
 ---
 
-## Real Olist Analytics Results
+## Real 7-File Olist Verification Results
 
-Verified on the real Olist Brazilian E-Commerce dataset (`99,441` raw orders → `96,478` delivered orders, `110,197` order items, `100,756` payments, `99,441` customers, `32,951` products, `612` calendar dates):
+Executed end-to-end against the real 7-file Olist dataset (`bulutttt/olist-raw-data`, 2016-09-04 to 2018-10-17) through the live Docker Compose Airflow + dbt + PostgreSQL 16.16 stack (`airflow dags test olist_daily_elt`).
 
-| KPI | Measured Value |
+### Ingestion & Quarantine Summary
+
+| Source Table | Raw Input Rows | Quarantined Rows | Loaded `raw.*` Rows | Quarantine Breakdown |
+| --- | ---: | ---: | ---: | --- |
+| `customers` | 99,441 | 0 | 99,441 | — |
+| `sellers` | 3,095 | 0 | 3,095 | — |
+| `products` | 32,951 | 0 | 32,951 | — |
+| `category_translations` | 71 | 0 | 71 | — |
+| `orders` | 99,441 | 449 | 98,992 | 189 `inverted_order_timestamps`, 260 `payment_order_amount_mismatch` |
+| `order_items` | 112,650 | 548 | 112,102 | 237 `orphan_item_reference`, 311 `payment_order_amount_mismatch` |
+| `order_payments` | 103,886 | 471 | 103,415 | 194 `orphan_payment_order_id`, 277 `payment_order_amount_mismatch` |
+| **Total** | **451,535** | **1,468** | **450,067** | Written to `data/quarantine/batch_date=YYYY-MM-DD/rejected_rows.parquet` |
+
+### Warehouse KPIs & Data Quality Checks
+
+| Metric | Verified Value |
 | --- | ---: |
-| Delivered Orders (`fact_orders`) | **96,478** |
-| Order Items Sold | **110,197** |
-| Item Revenue (excl. freight) | **BRL 13,221,498.11** |
-| Freight Revenue | **BRL 2,198,275.64** |
-| Gross Merchandise Value (GMV) | **BRL 15,419,773.75** |
-| Average Order Value (Item) | **BRL 137.04** |
-| Average Delivery Time | **12.47 days** |
-| Overall Late Delivery Rate | **8.11%** (SP: `5.89%` / `8.76d` vs MA: `19.67%` / `21.57d`) |
-| Top Repeat Category Purchaser (Query #4) | `sports_leisure` (**10** repeat orders by one `customer_unique_id`) |
-| Top Co-Purchased Categories (Query #5) | `bed_bath_table` + `furniture_decor` (**70** multi-item baskets) |
+| Total Orders (`marts.fct_orders`, all 8 statuses) | **98,992** (`96,034` delivered, `1,104` shipped, `623` canceled, `609` unavailable, `622` other) |
+| Order Line Items (`marts.fct_order_items`) | **112,102** |
+| Payment Records (`marts.fct_payments`) | **103,415** |
+| Gross Merchandise Value (GMV, all clean orders) | **BRL 15,787,396.85** (`13,546,045.65` items + `2,241,351.20` freight) |
+| Delivered GMV | **BRL 15,363,997.44** |
+| Peak Month (`mart_monthly_sales`) | **2017-11** (`7,532` orders, **BRL 1,178,072.39** GMV) |
+| Average Delivery Time / Late Rate (`delivered`) | **12.57 days** / **8.13%** (SP: `5.90%` / `8.76d` vs MA: `19.78%` / `21.61d`) |
+| Attached Monthly Partitions (`pg_inherits`) | **25** on `marts.fct_orders`, **24** on `marts.fct_order_items` |
+| Fact-to-Fact Reconciliation Variance | **BRL 0.00** (`fct_order_items` -> `fct_orders` and `fct_payments` -> `fct_orders`) |
+| Payment-to-Item Variance (98,216 two-sided orders) | **97,904** at exact **0.00** BRL; max **0.04** BRL (<= `0.05` tolerance) |
+| dbt Data Tests (`dbt test`) | **203 / 203 passed** (`0` warnings, `0` errors) |
+| Measured Headless Container RSS (`docker stats`) | **571.5 MiB** (`postgres-warehouse` 311.1, `airflow-scheduler` 230.9, `postgres-airflow` 29.5) |
 
-![Revenue and SLA Analytics](docs/images/revenue_and_sla_analytics.png)
+---
 
-![Category and Payment Behavior](docs/images/category_affinity_and_payments.png)
+## PostgreSQL 16.16 Partition-Pruning & Indexing Benchmarks
+
+Measured live against the populated real Olist warehouse on `postgres:16.16-alpine` via `scripts/verify_warehouse_perf.py --assert-pruning --assert-index-usage` and committed in [`reports/benchmark_results.json`](reports/benchmark_results.json). Each query reports the median of 3 runs (after 1 warmup) targeting peak month `2017-11` against disposable unpartitioned heap copies of identical rows (`ANALYZE`d on both sides):
+
+| Query | Table | Partitions Scanned | Baseline -> Partitioned (ms) | Speedup | Shared Blocks (Base -> Part) | Buffer Reduction | Index Used |
+| --- | --- | :---: | ---: | ---: | ---: | ---: | :---: |
+| `single_month_revenue_sla` | `fct_orders` | **1 / 25** | `17.740 -> 3.445` | **5.15x** | `3,648 -> 273` | **92.52%** | No (pruned Seq Scan) |
+| `status_in_month_aggregation` | `fct_orders` | **1 / 25** | `14.928 -> 0.104` | **143.54x** | `3,648 -> 39` | **98.93%** | Yes (Composite B-tree) |
+| `customer_history_lookup` | `fct_orders` | 25 / 25 | `26.072 -> 11.084` | **2.35x** | `5,824 -> 2,224` | **61.81%** | Yes (Composite B-tree) |
+| `seller_in_month_lookup` | `fct_order_items` | **1 / 24** | `36.226 -> 0.455` | **79.62x** | `3,700 -> 55` | **98.51%** | Yes (Composite B-tree) |
+| `submonth_items_window` | `fct_order_items` | **1 / 24** | `16.657 -> 2.729` | **6.10x** | `3,648 -> 280` | **92.32%** | No (pruned Seq Scan) |
+
+---
+
+## Unmocked E2E Backfill Verification
+
+`scripts/verify_e2e_backfill.py` (automated in [`.github/workflows/e2e-backfill.yml`](.github/workflows/e2e-backfill.yml)) exercises the live Docker Compose Airflow + dbt + PostgreSQL 16.16 stack through a full multi-day backfill lifecycle:
+
+1. Generates deterministic Day 1 (`2024-06-01`, 6 months of orders across multiple statuses) and Day 2 (`2024-06-02`, new orders, late `shipped -> delivered` and `approved -> canceled` status updates, 2 customer + 2 seller geographic relocations, and 9 intentional corrupt records across 7 reason codes).
+2. Runs `airflow dags test olist_daily_elt` for **Day 1 -> Day 2 -> Day 1 (backfill #1) -> Day 1 (backfill #2)** plus `warehouse_maintenance`.
+3. Asserts bit-for-bit identical business-state hashes across all `raw.*`, `snapshots.*`, and `marts.*` tables before and after both Day 1 replays, preserved Day 2 order statuses, exact 2-version non-overlapping SCD2 windows for relocated entities (1 version for unchanged entities), exact 9-row Day 2 Parquet quarantine histogram, `0.00` monetary variance, `NUMERIC(18, 2)` precision, partition pruning, and headless RSS under `3,584 MiB`.
 
 ---
 
 ## Quickstart
 
+### Prerequisites
+
+- Docker & Docker Compose v2+
+- Python 3.12+ (optional for host-side tests and scripts; `uv` recommended for `make install`)
+
+### 1. Configure Environment & Build the Stack
+
 ```bash
-# 1. Install package & dev dependencies into .venv
-make install
-
-# 2. Download REAL Olist CSVs from HuggingFace into data/raw/ (gitignored)
-make fetch
-# Or generate a 250,000-order scaled synthetic dataset:
-# make fetch-synthetic
-
-# 3. Configure credentials and start PostgreSQL 16 via Docker Compose
 cp .env.example .env
-make up
-
-# 4. Run the full ETL pipeline (COPY staging upsert + Parquet quarantine + quality_checks)
-make run
-# Or invoke the installed CLI directly:
-# .venv/bin/ecommerce-etl --load-method copy
-
-# 5. Run unit tests (≥85% coverage gate) and Ruff linter
-make test
-make lint
+# On Linux hosts, set AIRFLOW_UID=$(id -u) in .env so bind mounts stay writable
+make build
+make up-headless   # or: make up (includes Airflow webserver at http://127.0.0.1:8080)
 ```
 
-### Run via Docker Compose (Full Stack)
+### 2. Download Real Olist Data & Run the Daily ELT DAG
 
 ```bash
-cp .env.example .env
-docker compose --profile etl up --build
+make install
+make fetch         # downloads all 7 real Olist CSVs into data/raw/
+
+# Stage a full historical drop (or slice by day via --mode daily-slices)
+mkdir -p data/landing/ds=2024-06-01
+cp data/raw/*.csv data/landing/ds=2024-06-01/
+
+# Run all 8 tasks of olist_daily_elt inside airflow-scheduler
+docker compose exec airflow-scheduler airflow dags test olist_daily_elt 2024-06-01
+
+# Run weekly maintenance (pre-provision upcoming partitions + ANALYZE + audit)
+docker compose exec airflow-scheduler airflow dags test warehouse_maintenance 2024-06-01
+```
+
+### 3. Run Benchmarks, E2E Backfill Verification, and Tests
+
+```bash
+# Partition-pruning & buffer verification (writes reports/benchmark_results.json)
+make verify-perf
+
+# Full unmocked Docker E2E backfill verification (Day 1 -> Day 2 -> Day 1 x2)
+make verify-e2e
+
+# Host lint, format, unit tests (>=85% coverage gate), and PG16 integration tests
+make lint
+make format-check
+make test
+make test-integration
+
+# Tear down containers and volumes
+docker compose --profile ui down -v
 ```
 
 ---
 
-## Verification & CI
+## Documentation & CI
 
-- **Automated Test Suite:** **47 tests (50 subtests)** passing across extraction, transformation, SLA computation, Parquet quarantine sink, single-pass validation, quality monitoring, `COPY` + `executemany` loaders, and live PostgreSQL 16 integration tests — **98% line coverage** (`--cov-fail-under=85` enforced in GitHub Actions).
-- **Static Analysis:** `ruff check .` — **0 errors**.
-- **SQL Analytics Suite:** All queries in [`sql/analytics_queries.sql`](sql/analytics_queries.sql) and [`sql/intermediate_analytics.sql`](sql/intermediate_analytics.sql) (including repeat category purchasers via `customer_unique_id`, co-purchased category affinity, RFM quartiles, MoM growth, and state-level Delivery SLA) verified end-to-end against PostgreSQL 16.
+- [Warehouse & Batch ELT Architecture](docs/architecture.md) — schema layout, ER diagram, idempotency semantics, quarantine contracts, DAG graphs, and pinned versions.
+- [Engineering Design Notes & Trade-Offs](docs/design-notes.md) — concrete rationale for duplicate-PK reconciliation guards, real-Olist one-sided orders, deterministic SCD2 effective dates, custom `partitioned_incremental` materialization, `/opt/dbt-venv` isolation, and `Decimal`/`NUMERIC(18, 2)` enforcement.
+- [PostgreSQL 16.16 Benchmark Report](reports/benchmark_results.json) — machine-readable `EXPLAIN (ANALYZE, BUFFERS)` output and partition metadata.
+- CI workflows: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (Ruff, unit + DAG tests, `dbt parse`, SQLFluff against PG16, PG16 integration tests, secret scan) and [`.github/workflows/e2e-backfill.yml`](.github/workflows/e2e-backfill.yml) (unmocked Docker Airflow E2E backfill + `TestAirflowDagBag`).

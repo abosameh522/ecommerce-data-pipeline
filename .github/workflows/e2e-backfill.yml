@@ -1,0 +1,131 @@
+name: E2E Backfill Verification
+
+on:
+  push:
+    branches:
+      - main
+      - "upgrade/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-backfill-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-backfill:
+    name: Docker Airflow E2E backfill verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      AIRFLOW_DB_NAME: airflow_meta
+      AIRFLOW_DB_USER: airflow
+      AIRFLOW_DB_PASSWORD: ci_airflow_meta_password
+      AIRFLOW_ADMIN_USER: admin
+      AIRFLOW_ADMIN_PASSWORD: ci_airflow_admin_password
+      AIRFLOW_WEBSERVER_SECRET_KEY: ci_webserver_secret_key
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      DB_NAME: ecommerce_warehouse
+      DB_USER: pipeline_user
+      DB_PASSWORD: ci_warehouse_password
+      DBT_THREADS: "2"
+      PIPELINE_PAYMENT_TOLERANCE: "0.05"
+      PIPELINE_ALLOW_EMPTY_LANDING: "false"
+      PIPELINE_INIT_SCHEMA: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install host verification dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Set Airflow UID for bind mounts
+        run: echo "AIRFLOW_UID=$(id -u)" >> "$GITHUB_ENV"
+
+      - name: Build baked Airflow and dbt image
+        run: docker compose build airflow-scheduler
+
+      - name: Start headless Docker Compose stack
+        run: |
+          mkdir -p data/landing data/quarantine logs reports
+          docker compose up -d postgres-warehouse postgres-airflow airflow-init airflow-scheduler
+
+      - name: Wait for healthy headless services
+        run: |
+          for i in $(seq 1 60); do
+            statuses="$(docker compose ps --format json)"
+            if python -c '
+          import json, sys
+          raw = sys.stdin.read().strip()
+          if not raw:
+              sys.exit(1)
+          try:
+              parsed = json.loads(raw)
+              items = parsed if isinstance(parsed, list) else [parsed]
+          except json.JSONDecodeError:
+              items = [json.loads(line) for line in raw.splitlines() if line.strip()]
+          states = {str(x.get("Service", "")): str(x.get("Health", "") or x.get("State", "")) for x in items}
+          req = ("postgres-warehouse", "postgres-airflow", "airflow-scheduler")
+          sys.exit(0 if all(states.get(s) == "healthy" for s in req) else 1)
+          ' <<< "$statuses"; then
+              echo "All headless services are healthy."
+              exit 0
+            fi
+            sleep 3
+          done
+          docker compose ps
+          docker compose logs --tail=100
+          exit 1
+
+      - name: Run TestAirflowDagBag inside airflow-scheduler
+        run: |
+          docker cp tests ecommerce_airflow_scheduler:/opt/airflow/tests
+          docker compose exec -T airflow-scheduler pytest -c /dev/null /opt/airflow/tests/test_dags.py -k TestAirflowDagBag -v
+
+      - name: Run live E2E backfill verification
+        run: |
+          python scripts/verify_e2e_backfill.py \
+            --skip-up \
+            --keep-up \
+            --output reports/e2e_backfill_report.json \
+            --perf-output reports/e2e_perf_report.json
+
+      - name: Capture container stats and logs on failure
+        if: always()
+        run: |
+          mkdir -p reports
+          docker stats --no-stream > reports/docker_stats.txt || true
+          if [ "${{ job.status }}" != "success" ]; then
+            docker compose ps > reports/compose_ps.txt || true
+            docker compose logs --no-color --tail=300 > reports/compose_logs.txt || true
+          fi
+
+      - name: Upload E2E verification artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-backfill-artifacts
+          path: |
+            reports/e2e_backfill_report.json
+            reports/e2e_perf_report.json
+            reports/docker_stats.txt
+            reports/compose_ps.txt
+            reports/compose_logs.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Tear down Docker Compose stack and volumes
+        if: always()
+        run: docker compose down -v --remove-orphans

@@ -1,0 +1,224 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: "Calendar date dimension generated via PostgreSQL generate_series."
+    columns:
+      - name: date_key
+        data_tests: [not_null, unique]
+      - name: full_date
+        data_tests: [not_null, unique]
+      - name: year
+        data_tests: [not_null]
+      - name: quarter
+        data_tests: [not_null]
+      - name: month
+        data_tests: [not_null]
+
+  - name: dim_customers
+    description: "SCD Type 2 customer dimension built from snap_customers."
+    columns:
+      - name: customer_sk
+        data_tests: [not_null, unique]
+      - name: customer_id
+        data_tests: [not_null]
+      - name: customer_unique_id
+        data_tests: [not_null]
+      - name: customer_city
+        data_tests: [not_null]
+      - name: customer_state
+        data_tests: [not_null]
+      - name: valid_from
+        data_tests: [not_null]
+      - name: is_current
+        data_tests: [not_null]
+
+  - name: dim_sellers
+    description: "SCD Type 2 seller dimension built from snap_sellers."
+    columns:
+      - name: seller_sk
+        data_tests: [not_null, unique]
+      - name: seller_id
+        data_tests: [not_null]
+      - name: seller_city
+        data_tests: [not_null]
+      - name: seller_state
+        data_tests: [not_null]
+      - name: valid_from
+        data_tests: [not_null]
+      - name: is_current
+        data_tests: [not_null]
+
+  - name: dim_products
+    description: "Product dimension enriched with English category translations."
+    columns:
+      - name: product_sk
+        data_tests: [not_null, unique]
+      - name: product_id
+        data_tests: [not_null, unique]
+      - name: category_pt
+        data_tests: [not_null]
+      - name: category_en
+        data_tests: [not_null]
+      - name: last_batch_date
+        data_tests: [not_null]
+
+  - name: fct_orders
+    description: "Monthly RANGE-partitioned order fact table with point-in-time SCD2 customer attribution."
+    columns:
+      - name: order_id
+        data_tests: [not_null, unique]
+      - name: order_purchase_date
+        data_tests: [not_null]
+      - name: customer_sk
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_sk
+      - name: purchase_date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: order_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - created
+                  - approved
+                  - invoiced
+                  - processing
+                  - shipped
+                  - delivered
+                  - canceled
+                  - unavailable
+      - name: item_subtotal
+        data_tests: [not_null]
+      - name: freight_total
+        data_tests: [not_null]
+      - name: gross_order_value
+        data_tests: [not_null]
+      - name: total_payment_value
+        data_tests: [not_null]
+      - name: payment_variance
+        data_tests: [not_null]
+      - name: first_batch_date
+        data_tests: [not_null]
+      - name: last_batch_date
+        data_tests: [not_null]
+
+  - name: fct_order_items
+    description: "Monthly RANGE-partitioned order line-item fact table with point-in-time customer and seller keys."
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_orders')
+                field: order_id
+      - name: order_item_id
+        data_tests: [not_null]
+      - name: order_purchase_date
+        data_tests: [not_null]
+      - name: customer_sk
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_sk
+      - name: seller_sk
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_sellers')
+                field: seller_sk
+      - name: product_sk
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_sk
+      - name: purchase_date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: unit_price
+        data_tests: [not_null]
+      - name: freight_value
+        data_tests: [not_null]
+      - name: gross_item_value
+        data_tests: [not_null]
+
+  - name: fct_payments
+    description: "Incremental order payment fact table merged via delete+insert."
+    columns:
+      - name: payment_sk
+        data_tests: [not_null, unique]
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_orders')
+                field: order_id
+      - name: payment_sequential
+        data_tests: [not_null]
+      - name: customer_sk
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_sk
+      - name: purchase_date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: payment_type
+        data_tests: [not_null]
+      - name: payment_value
+        data_tests: [not_null]
+
+  - name: mart_monthly_sales
+    description: "Monthly order volume, revenue, GMV growth, and delivery SLA reporting view."
+    columns:
+      - name: order_month
+        data_tests: [not_null, unique]
+      - name: total_orders
+        data_tests: [not_null]
+      - name: gross_merchandise_value
+        data_tests: [not_null]
+
+  - name: mart_delivery_sla_by_state
+    description: "Customer-state delivery SLA reporting view joined via point-in-time customer_sk."
+    columns:
+      - name: customer_state
+        data_tests: [not_null, unique]
+      - name: total_orders
+        data_tests: [not_null]
+
+  - name: mart_seller_performance
+    description: "Seller-version sales and SLA reporting view joined via point-in-time seller_sk."
+    columns:
+      - name: seller_sk
+        data_tests: [not_null, unique]
+      - name: seller_id
+        data_tests: [not_null]
+      - name: gross_merchandise_value
+        data_tests: [not_null]

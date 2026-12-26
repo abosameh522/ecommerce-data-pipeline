@@ -1,0 +1,9 @@
+# Pinned runtime packages aligned with Apache Airflow 2.10.5 (Python 3.12) constraints.
+# psycopg2-binary backs Airflow's metadata DB; psycopg[binary] runs COPY loads.
+numpy==1.26.4
+pandas==2.1.4
+pyarrow==19.0.0
+psycopg[binary]==3.2.13
+psycopg2-binary==2.9.10
+python-dotenv==1.0.1
+pytest==8.3.4

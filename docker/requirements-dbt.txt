@@ -1,0 +1,4 @@
+# Isolated dbt runtime installed into /opt/dbt-venv inside docker/Dockerfile.airflow.
+dbt-core==1.10.23
+dbt-postgres==1.10.2
+psycopg2-binary==2.9.10

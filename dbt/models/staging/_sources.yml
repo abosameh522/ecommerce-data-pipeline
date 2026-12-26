@@ -1,0 +1,142 @@
+version: 2
+
+sources:
+  - name: raw
+    database: "{{ target.database }}"
+    schema: raw
+    loaded_at_field: ingested_at
+    freshness:
+      warn_after: {count: 24, period: hour}
+      error_after: {count: 72, period: hour}
+    description: "Partition-keyed Olist landing tables loaded via COPY FROM STDIN into PostgreSQL."
+    tables:
+      - name: customers
+        description: "Customer records keyed by (customer_id, batch_date)."
+        columns:
+          - name: customer_id
+            data_tests: [not_null]
+          - name: customer_unique_id
+            data_tests: [not_null]
+          - name: customer_city
+            data_tests: [not_null]
+          - name: customer_state
+            data_tests: [not_null]
+          - name: batch_date
+            data_tests: [not_null]
+          - name: load_batch_id
+            data_tests: [not_null]
+          - name: ingested_at
+            data_tests: [not_null]
+
+      - name: sellers
+        description: "Seller records keyed by (seller_id, batch_date)."
+        columns:
+          - name: seller_id
+            data_tests: [not_null]
+          - name: seller_city
+            data_tests: [not_null]
+          - name: seller_state
+            data_tests: [not_null]
+          - name: batch_date
+            data_tests: [not_null]
+          - name: load_batch_id
+            data_tests: [not_null]
+          - name: ingested_at
+            data_tests: [not_null]
+
+      - name: category_translations
+        description: "Portuguese-to-English product category mapping keyed by (product_category_name, batch_date)."
+        columns:
+          - name: product_category_name
+            data_tests: [not_null]
+          - name: product_category_name_english
+            data_tests: [not_null]
+          - name: batch_date
+            data_tests: [not_null]
+          - name: load_batch_id
+            data_tests: [not_null]
+          - name: ingested_at
+            data_tests: [not_null]
+
+      - name: products
+        description: "Product catalog attributes keyed by (product_id, batch_date)."
+        columns:
+          - name: product_id
+            data_tests: [not_null]
+          - name: batch_date
+            data_tests: [not_null]
+          - name: load_batch_id
+            data_tests: [not_null]
+          - name: ingested_at
+            data_tests: [not_null]
+
+      - name: orders
+        description: "Order lifecycle records across all valid statuses keyed by (order_id, batch_date)."
+        columns:
+          - name: order_id
+            data_tests: [not_null]
+          - name: customer_id
+            data_tests: [not_null]
+          - name: order_status
+            data_tests:
+              - not_null
+              - accepted_values:
+                  values:
+                    - created
+                    - approved
+                    - invoiced
+                    - processing
+                    - shipped
+                    - delivered
+                    - canceled
+                    - unavailable
+          - name: order_purchase_timestamp
+            data_tests: [not_null]
+          - name: batch_date
+            data_tests: [not_null]
+          - name: load_batch_id
+            data_tests: [not_null]
+          - name: ingested_at
+            data_tests: [not_null]
+
+      - name: order_items
+        description: "Line items with NUMERIC(18, 2) price and freight_value keyed by (order_id, order_item_id, batch_date)."
+        columns:
+          - name: order_id
+            data_tests: [not_null]
+          - name: order_item_id
+            data_tests: [not_null]
+          - name: product_id
+            data_tests: [not_null]
+          - name: seller_id
+            data_tests: [not_null]
+          - name: price
+            data_tests: [not_null]
+          - name: freight_value
+            data_tests: [not_null]
+          - name: batch_date
+            data_tests: [not_null]
+          - name: load_batch_id
+            data_tests: [not_null]
+          - name: ingested_at
+            data_tests: [not_null]
+
+      - name: order_payments
+        description: "Payment transactions with NUMERIC(18, 2) payment_value keyed by (order_id, payment_sequential, batch_date)."
+        columns:
+          - name: order_id
+            data_tests: [not_null]
+          - name: payment_sequential
+            data_tests: [not_null]
+          - name: payment_type
+            data_tests: [not_null]
+          - name: payment_installments
+            data_tests: [not_null]
+          - name: payment_value
+            data_tests: [not_null]
+          - name: batch_date
+            data_tests: [not_null]
+          - name: load_batch_id
+            data_tests: [not_null]
+          - name: ingested_at
+            data_tests: [not_null]

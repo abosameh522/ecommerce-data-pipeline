@@ -1,7 +1,67 @@
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: docker/Dockerfile.airflow
+  image: ecommerce-pipeline-airflow:2.10.5
+  user: "${AIRFLOW_UID:-50000}:0"
+  environment: &airflow-common-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${AIRFLOW_DB_USER:-airflow}:${AIRFLOW_DB_PASSWORD:?AIRFLOW_DB_PASSWORD must be set in .env}@postgres-airflow:5432/${AIRFLOW_DB_NAME:-airflow_meta}
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:-}
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__PARALLELISM: "4"
+    AIRFLOW__CORE__MAX_ACTIVE_TASKS_PER_DAG: "4"
+    AIRFLOW__SCHEDULER__PARSING_PROCESSES: "1"
+    AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+    AIRFLOW__WEBSERVER__WORKERS: "2"
+    AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
+    AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_WEBSERVER_SECRET_KEY:-local-dev-secret-key-change-me}
+    DB_HOST: postgres-warehouse
+    DB_PORT: "5432"
+    DB_NAME: ${DB_NAME:-ecommerce_warehouse}
+    DB_USER: ${DB_USER:-pipeline_user}
+    DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+    DBT_BIN: /opt/dbt-venv/bin/dbt
+    DBT_PROJECT_DIR: /opt/airflow/dbt
+    DBT_PROFILES_DIR: /opt/airflow/dbt
+    DBT_TARGET_PATH: /tmp/dbt-target
+    DBT_LOG_PATH: /tmp/dbt-logs
+    DBT_THREADS: ${DBT_THREADS:-2}
+    PIPELINE_LANDING_DIR: /app/data/landing
+    PIPELINE_QUARANTINE_DIR: /app/data/quarantine
+    PIPELINE_PAYMENT_TOLERANCE: ${PIPELINE_PAYMENT_TOLERANCE:-0.05}
+    PIPELINE_ALLOW_EMPTY_LANDING: ${PIPELINE_ALLOW_EMPTY_LANDING:-false}
+    PIPELINE_INIT_SCHEMA: ${PIPELINE_INIT_SCHEMA:-false}
+    PYTHONPATH: /app/src
+  volumes:
+    - ./dags:/opt/airflow/dags:ro
+    - ./dbt:/opt/airflow/dbt:ro
+    - ./src:/app/src:ro
+    - ./sql:/app/sql:ro
+    - ./scripts:/app/scripts:ro
+    - ./data:/app/data
+    - ./logs:/app/logs
+    - airflow_logs:/opt/airflow/logs
+
 services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: ecommerce_pipeline_db
+  postgres-warehouse:
+    image: postgres:16.16-alpine
+    container_name: ecommerce_postgres_warehouse
+    mem_limit: 1536m
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - effective_cache_size=768MB
+      - -c
+      - max_connections=100
     environment:
       POSTGRES_DB: ${DB_NAME:-ecommerce_warehouse}
       POSTGRES_USER: ${DB_USER:-pipeline_user}
@@ -9,29 +69,106 @@ services:
     ports:
       - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_warehouse_data:/var/lib/postgresql/data
+      - ./sql/init_warehouse.sql:/docker-entrypoint-initdb.d/01_init_warehouse.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-pipeline_user} -d ${DB_NAME:-ecommerce_warehouse}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
-      retries: 5
+      retries: 10
 
-  etl:
-    build: .
-    container_name: ecommerce_pipeline_etl
-    profiles: ["etl"]
+  postgres-airflow:
+    image: postgres:16.16-alpine
+    container_name: ecommerce_postgres_airflow
+    mem_limit: 512m
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - max_connections=50
+    environment:
+      POSTGRES_DB: ${AIRFLOW_DB_NAME:-airflow_meta}
+      POSTGRES_USER: ${AIRFLOW_DB_USER:-airflow}
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:?AIRFLOW_DB_PASSWORD must be set in .env}
+    volumes:
+      - postgres_airflow_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  airflow-init:
+    <<: *airflow-common
+    container_name: ecommerce_airflow_init
+    mem_limit: 768m
+    restart: "no"
     depends_on:
-      postgres:
+      postgres-warehouse:
+        condition: service_healthy
+      postgres-airflow:
         condition: service_healthy
     environment:
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: ${DB_NAME:-ecommerce_warehouse}
-      DB_USER: ${DB_USER:-pipeline_user}
-      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
-    volumes:
-      - ./data:/app/data
-      - ./logs:/app/logs
+      <<: *airflow-common-env
+      _AIRFLOW_DB_MIGRATE: "true"
+      _AIRFLOW_WWW_USER_CREATE: "true"
+      _AIRFLOW_WWW_USER_USERNAME: ${AIRFLOW_ADMIN_USER:-admin}
+      _AIRFLOW_WWW_USER_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin}
+      _AIRFLOW_WWW_USER_EMAIL: ${AIRFLOW_ADMIN_EMAIL:-admin@example.com}
+    command: ["version"]
+
+  airflow-scheduler:
+    <<: *airflow-common
+    container_name: ecommerce_airflow_scheduler
+    mem_limit: 1536m
+    restart: unless-stopped
+    command: scheduler
+    depends_on:
+      postgres-warehouse:
+        condition: service_healthy
+      postgres-airflow:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type SchedulerJob --hostname \"$$(hostname)\""]
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 30s
+
+  airflow-webserver:
+    <<: *airflow-common
+    container_name: ecommerce_airflow_webserver
+    profiles: ["ui"]
+    mem_limit: 1024m
+    restart: unless-stopped
+    command: webserver
+    ports:
+      - "127.0.0.1:${AIRFLOW_WEBSERVER_PORT:-8080}:8080"
+    depends_on:
+      postgres-airflow:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=5)",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
 
 volumes:
-  postgres_data:
+  postgres_warehouse_data:
+  postgres_airflow_data:
+  airflow_logs:

@@ -1,0 +1,110 @@
+version: 2
+
+models:
+  - name: stg_customers
+    description: "Cleaned and deduplicated customer records per (customer_id, batch_date)."
+    columns:
+      - name: customer_id
+        data_tests: [not_null]
+      - name: customer_unique_id
+        data_tests: [not_null]
+      - name: customer_city
+        data_tests: [not_null]
+      - name: customer_state
+        data_tests: [not_null]
+      - name: batch_date
+        data_tests: [not_null]
+
+  - name: stg_sellers
+    description: "Cleaned and deduplicated seller records per (seller_id, batch_date)."
+    columns:
+      - name: seller_id
+        data_tests: [not_null]
+      - name: seller_city
+        data_tests: [not_null]
+      - name: seller_state
+        data_tests: [not_null]
+      - name: batch_date
+        data_tests: [not_null]
+
+  - name: stg_category_translations
+    description: "Deduplicated Portuguese-to-English category translations per batch_date."
+    columns:
+      - name: product_category_name
+        data_tests: [not_null]
+      - name: product_category_name_english
+        data_tests: [not_null]
+      - name: batch_date
+        data_tests: [not_null]
+
+  - name: stg_products
+    description: "Cleaned and deduplicated product catalog records per (product_id, batch_date)."
+    columns:
+      - name: product_id
+        data_tests: [not_null]
+      - name: batch_date
+        data_tests: [not_null]
+
+  - name: stg_orders
+    description: "Typed order lifecycle records preserving all valid order statuses."
+    columns:
+      - name: order_id
+        data_tests: [not_null]
+      - name: customer_id
+        data_tests: [not_null]
+      - name: order_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - created
+                  - approved
+                  - invoiced
+                  - processing
+                  - shipped
+                  - delivered
+                  - canceled
+                  - unavailable
+      - name: order_purchase_timestamp
+        data_tests: [not_null]
+      - name: order_purchase_date
+        data_tests: [not_null]
+      - name: batch_date
+        data_tests: [not_null]
+
+  - name: stg_order_items
+    description: "Typed order line items with exact NUMERIC(18, 2) price, freight_value, and gross_item_value."
+    columns:
+      - name: order_id
+        data_tests: [not_null]
+      - name: order_item_id
+        data_tests: [not_null]
+      - name: product_id
+        data_tests: [not_null]
+      - name: seller_id
+        data_tests: [not_null]
+      - name: price
+        data_tests: [not_null]
+      - name: freight_value
+        data_tests: [not_null]
+      - name: gross_item_value
+        data_tests: [not_null]
+      - name: batch_date
+        data_tests: [not_null]
+
+  - name: stg_order_payments
+    description: "Typed order payment records with exact NUMERIC(18, 2) payment_value."
+    columns:
+      - name: order_id
+        data_tests: [not_null]
+      - name: payment_sequential
+        data_tests: [not_null]
+      - name: payment_type
+        data_tests: [not_null]
+      - name: payment_installments
+        data_tests: [not_null]
+      - name: payment_value
+        data_tests: [not_null]
+      - name: batch_date
+        data_tests: [not_null]

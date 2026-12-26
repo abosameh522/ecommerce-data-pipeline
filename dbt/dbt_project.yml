@@ -1,0 +1,39 @@
+name: ecommerce_warehouse
+version: 1.0.0
+config-version: 2
+
+profile: ecommerce_warehouse
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - target
+  - dbt_packages
+
+vars:
+  batch_date: "2024-06-01"
+  incremental_lookback_days: 3
+  payment_reconciliation_tolerance: 0.00
+  dim_date_start: "2016-01-01"
+  dim_date_end: "2030-12-31"
+
+models:
+  ecommerce_warehouse:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table
+
+snapshots:
+  ecommerce_warehouse:
+    +target_schema: snapshots

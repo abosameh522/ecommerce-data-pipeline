@@ -1,0 +1,47 @@
+ARG AIRFLOW_VERSION=2.10.5
+ARG PYTHON_VERSION=3.12
+FROM apache/airflow:slim-${AIRFLOW_VERSION}-python${PYTHON_VERSION}
+
+ARG AIRFLOW_VERSION
+ARG PYTHON_VERSION
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    DBT_VENV=/opt/dbt-venv \
+    DBT_BIN=/opt/dbt-venv/bin/dbt \
+    DBT_PROJECT_DIR=/opt/airflow/dbt \
+    DBT_PROFILES_DIR=/opt/airflow/dbt \
+    DBT_TARGET_PATH=/tmp/dbt-target \
+    DBT_LOG_PATH=/tmp/dbt-logs
+
+USER root
+
+# Build an isolated virtualenv for dbt so its dependency tree stays decoupled
+# from Airflow 2.10.5 constraints, with zero runtime pip installs.
+COPY docker/requirements-dbt.txt /tmp/requirements-dbt.txt
+RUN python -m venv "${DBT_VENV}" \
+    && "${DBT_VENV}/bin/pip" install --no-cache-dir --upgrade pip \
+    && "${DBT_VENV}/bin/pip" install --no-cache-dir -r /tmp/requirements-dbt.txt \
+    && rm -f /tmp/requirements-dbt.txt \
+    && mkdir -p /app/data/landing /app/data/quarantine /app/logs /opt/airflow/dags /opt/airflow/dbt \
+    && chown -R airflow:0 /app "${DBT_VENV}" /opt/airflow/dags /opt/airflow/dbt \
+    && chmod -R g=u /app "${DBT_VENV}" /opt/airflow/dags /opt/airflow/dbt
+
+USER airflow
+
+COPY --chown=airflow:0 docker/requirements-airflow.txt /tmp/requirements-airflow.txt
+RUN pip install --no-cache-dir \
+        -r /tmp/requirements-airflow.txt \
+        --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${PYTHON_VERSION}.txt" \
+    && rm -f /tmp/requirements-airflow.txt
+
+COPY --chown=airflow:0 pyproject.toml README.md /app/
+COPY --chown=airflow:0 src/ /app/src/
+COPY --chown=airflow:0 sql/ /app/sql/
+COPY --chown=airflow:0 scripts/ /app/scripts/
+COPY --chown=airflow:0 dbt/ /opt/airflow/dbt/
+COPY --chown=airflow:0 dags/ /opt/airflow/dags/
+
+RUN pip install --no-cache-dir --no-deps -e /app \
+    && python -c "import ecommerce_pipeline, numpy, pandas, psycopg, psycopg2, pyarrow" \
+    && "${DBT_BIN}" --version
